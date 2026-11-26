@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Centro di controllo</h1>
+  <div class="muted">{{ health|length }} clienti attivi · ultimo aggiornamento automatico:
+    {% if last_run %}{{ last_run.started_at.strftime('%d/%m/%Y %H:%M') }} UTC ({{ last_run.status }}){% else %}mai eseguito{% endif %}</div></div>
+  <a class="btn primary" href="/clients/new">+ Nuovo cliente</a>
+</div>
+
+{% if pending %}
+<div class="card section"><h2>Report in attesa di approvazione ({{ pending|length }})</h2>
+  {% for r in pending %}<div class="alert-row"><span class="badge b-warn">Bozza</span><div class="msg"><a href="/reports/{{ r.id }}">{{ r.title }}</a></div><span class="muted small">{{ r.created_at.strftime('%d/%m %H:%M') }}</span></div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="card section">
+  <h2>Clienti · ultimi 7 giorni vs 7 precedenti</h2>
+  {% if not health %}<div class="empty">Nessun cliente. <a href="/clients/new">Aggiungi il primo cliente</a>.</div>{% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Cliente</th><th>Account</th><th class="num">Follower</th><th>Trend</th><th class="num">Crescita 7g</th>
+      <th class="num">Visualizzazioni</th><th class="num">Copertura</th><th class="num">Interazioni</th><th class="num">ER mediano 30g</th>
+      <th class="num" title="Mediana dell'indice dei contenuti degli ultimi 14 giorni rispetto alla norma del cliente">Momentum</th><th>Alert</th></tr></thead>
+    <tbody>
+    {% for h in health %}
+    <tr>
+      <td><a href="/clients/{{ h.client_id }}"><strong>{{ h.name }}</strong></a></td>
+      <td>{% for a in h.accounts %}<div class="small">@{{ a.username }} {{ ui.status_badge(a.status) }}{% if a.is_demo %} <span class="badge b-warn">demo</span>{% endif %}<br>
+        <span class="muted">{{ a.last_synced_at.strftime('%d/%m %H:%M') if a.last_synced_at else 'mai sincronizzato' }}</span></div>{% else %}<span class="badge b-warn">Nessun account</span>{% endfor %}</td>
+      <td class="num">{{ h.followers|num }}</td>
+      <td>{{ h.spark|svg }}</td>
+      <td class="num">{{ h.growth_7d_pct|dec(2, '%') }}<div class="small muted">{{ ('+' if (h.net_7d or 0) >= 0 else '') ~ (h.net_7d|num) }}</div></td>
+      <td class="num">{{ h.views_7d|num }}<div class="small">{{ ui.delta(h.views_delta_pct) }}</div></td>
+      <td class="num">{{ h.reach_7d|num }}<div class="small">{{ ui.delta(h.reach_delta_pct) }}</div></td>
+      <td class="num">{{ h.interactions_7d|num }}<div class="small">{{ ui.delta(h.interactions_delta_pct) }}</div></td>
+      <td class="num">{{ h.er_median_30d|dec(1, '%') }}</td>
+      <td class="num">{{ ui.idx(h.momentum_index) }}</td>
+      <td>{% if h.alerts %}<span class="badge b-warn">{{ h.alerts }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody></table></div>{% endif %}
+</div>
+
+<div class="grid g2 section">
+  <div class="card">
+    <h2>Alert e opportunità</h2>
+    {% for a in alerts %}
+    <div class="alert-row">{{ ui.sev_badge(a.severity) }}<div class="msg">{{ a.message }}<div class="small muted">{{ a.created_at.strftime('%d/%m %H:%M') }}</div></div>
+      <form class="inline" method="post" action="/alerts/{{ a.id }}/resolve"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm">Risolto</button></form></div>
+    {% else %}<div class="empty">Nessun alert aperto.</div>{% endfor %}
+  </div>
+  <div class="card">
+    <h2>Riepilogo operativo {% if digest %}· {{ digest.period_start.strftime('%d/%m') }}{% endif %}</h2>
+    {% if digest %}
+      <p>{{ digest.narrative.get('sintesi','') }}</p>
+      {% for cn in digest.narrative.get('clienti', []) %}
+        {% set cl = clients_by_id.get(cn.client_id) %}
+        <div class="alert-row"><span class="badge {{ 'b-bad' if cn.priorita=='alta' else ('b-warn' if cn.priorita=='media' else '') }}">{{ cn.priorita }}</span>
+          <div class="msg"><strong>{{ cl.name if cl else cn.client_id }}</strong> — {{ cn.commento }}
+          {% if cn.azioni %}<ul class="list small">{% for a in cn.azioni %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}</div></div>
+      {% endfor %}
+      <p class="small muted">Fonte: {{ 'analisi AI' if digest.narrative_source=='ai' else 'regole automatiche' }} · <a href="/reports/{{ digest.id }}">apri</a></p>
+    {% else %}<div class="empty">Il primo riepilogo verrà generato dal job quotidiano.</div>{% endif %}
+  </div>
+</div>
+
+<div class="grid g2 section">
+  <div class="card"><h2>Contenuti migliori · ultimi 7 giorni</h2>
+    {% for c, b in best %}
+    <div class="alert-row">
+      {% if b.thumbnail %}<img class="thumb" src="/media-files/{{ b.thumbnail }}" alt="">{% endif %}
+      <div class="msg"><a href="/media/{{ b.media_id }}">{{ b.format_label }} · {{ b.date[:10] }}</a> <span class="muted">· {{ c.name }}</span>
+        <div class="small muted">{{ b.caption_excerpt[:90] }}</div>
+        <div class="small">Punti di forza: {{ b.strengths|join(', ') or 'equilibrato' }}</div></div>
+      {{ ui.idx(b.composite) }}</div>
+    {% else %}<div class="empty">Nessun contenuto negli ultimi 7 giorni.</div>{% endfor %}
+  </div>
+  <div class="card"><h2>Report e consigli strategici</h2>
+    {% for r in recent_reports %}
+    <div class="alert-row">{{ ui.report_badge(r.status) }}<div class="msg"><a href="/reports/{{ r.id }}">{{ r.title }}</a></div><span class="small muted">{{ KIND_LABELS.get(r.kind) }}</span></div>
+    {% else %}<div class="empty">Nessun report ancora.</div>{% endfor %}
+    {% if peds %}<h3 style="margin-top:14px">Ultime raccomandazioni PED</h3>
+      {% for r in peds %}<div class="small">• <a href="/reports/{{ r.id }}">{{ r.title }}</a> — {{ (r.narrative.get('sintesi') or '')[:140] }}</div>{% endfor %}{% endif %}
+  </div>
+</div>
+{% endblock %}

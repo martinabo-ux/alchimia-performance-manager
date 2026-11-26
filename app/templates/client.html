@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block banner %}{% if c.accounts and c.accounts[0].is_demo %}<div class="demo-banner">DATI DIMOSTRATIVI · account simulato per prova dell'interfaccia, non dati reali</div>{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ c.name }}</h1>
+    <div class="muted">{{ c.sector or 'Settore non indicato' }} ·
+      {% for a in c.accounts %}@{{ a.username }} ({{ a.followers_count|num }} follower) {{ ui.status_badge(a.status) }} {% else %}nessun account collegato{% endfor %}
+      · <a href="/clients/{{ c.id }}/edit">profilo strategico</a></div></div>
+  <div class="row">
+    <div class="pill-tabs">{% for d in (7, 30, 90, 180) %}<a href="?days={{ d }}" class="{{ 'active' if d == days }}">{{ d }}g</a>{% endfor %}</div>
+    <form class="inline" method="post" action="/clients/{{ c.id }}/sync"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" {{ 'disabled' if not c.accounts }}>Aggiorna ora</button></form>
+  </div>
+</div>
+
+{% if not c.accounts %}
+<div class="card section" id="collegamento">
+  <h2>Collega l'account Instagram del cliente</h2>
+  <p>Il cliente deve avere un account Instagram <strong>Business o Creator</strong>. Genera un link sicuro e invialo al cliente:
+    aprendolo, accederà a Instagram e autorizzerà la lettura delle statistiche. Non serve che ci comunichi la password.</p>
+  {% if connect_url %}<p class="copy">{{ connect_url }}</p><p class="small muted">Valido fino al {{ c.connect_token_expires_at.strftime('%d/%m/%Y') }}.</p>{% endif %}
+  <form method="post" action="/clients/{{ c.id }}/connect-link"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn primary">{{ 'Rigenera link' if connect_url else 'Genera link di collegamento' }}</button></form>
+</div>
+{% else %}
+
+<div class="kpis">
+  {{ ui.kpi('Visualizzazioni', cur.views|num, deltas.views) }}
+  {{ ui.kpi('Copertura', cur.reach|num, deltas.reach, '' if cur.reach_is_deduplicated else 'somma giornaliera') }}
+  {{ ui.kpi('Interazioni', cur.total_interactions|num, deltas.total_interactions) }}
+  {{ ui.kpi('Engagement rate', cur.er_reach|dec(2, '%'), deltas.er_reach, 'su copertura') }}
+  {{ ui.kpi('Visite al profilo', cur.profile_views|num, deltas.profile_views, 'da post e storie' if cur.profile_views_source == 'contenuti' else '') }}
+  {{ ui.kpi('Nuovi follower', cur.new_followers|num, deltas.new_followers) }}
+  {{ ui.kpi('Crescita netta', (('+' if (cur.net_followers or 0) >= 0 else '') ~ (cur.net_followers|num)) if cur.net_followers is not none else 'n/d', none, cur.followers_growth_pct|dec(2, '%')) }}
+  {{ ui.kpi('Follower persi', cur.lost_followers|num, deltas.lost_followers, 'stima' if cur.lost_followers_estimated else '', invert=true) }}
+</div>
+<div class="kpis">
+  {{ ui.kpi('Mi piace', cur.likes|num, deltas.likes) }}
+  {{ ui.kpi('Commenti', cur.comments|num, deltas.comments) }}
+  {{ ui.kpi('Salvataggi', cur.saves|num, deltas.saves) }}
+  {{ ui.kpi('Condivisioni', cur.shares|num, deltas.shares) }}
+  {{ ui.kpi('Tap link profilo', cur.profile_links_taps|num, deltas.profile_links_taps) }}
+  {{ ui.kpi('Impression', 'n/d', none, 'metrica dismessa da Meta (04/2025)') }}
+</div>
+<p class="small muted section">Periodo {{ start.strftime('%d/%m/%Y') }} – {{ end.strftime('%d/%m/%Y') }} (giorni Meta) confrontato con i {{ days }} giorni precedenti.
+  ER = interazioni / copertura × 100 ({{ cur.er_method }}). I valori "n/d" non sono forniti dall'API per questo account.</p>
+
+<div class="grid g2 section">
+  <div class="card">{{ ch.followers|svg }}</div>
+  <div class="card">{{ ch.reach|svg }}</div>
+  <div class="card">{{ ch.views|svg }}</div>
+  <div class="card">{{ ch.interactions|svg }}</div>
+</div>
+
+<div class="card section">
+  <h2>Contenuti pubblicati</h2>
+  <p class="small muted">Indici: 100 = mediana del cliente per lo stesso formato (ultimi 90 giorni). Verde ≥ 120, rosso ≤ 80. I contenuti con meno di 48h sono ancora in crescita.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th></th><th>Data</th><th>Formato</th><th>Argomento / hook</th><th class="num">Visualizz.</th><th class="num">Copertura</th>
+      <th class="num">Like</th><th class="num">Comm.</th><th class="num">Salv.</th><th class="num">Condiv.</th><th class="num">ER</th>
+      <th class="num" title="Visibilità">Vis.</th><th class="num" title="Interazione">Int.</th><th class="num" title="Interesse (salvataggi+condivisioni)">Inter.</th>
+      <th class="num" title="Visite al profilo">Prof.</th><th class="num" title="Conversione (follow + click link)">Conv.</th><th class="num">Indice</th></tr></thead>
+    <tbody>
+    {% for x in contents %}
+    <tr>
+      <td>{% if x.thumbnail %}<img class="thumb" src="/media-files/{{ x.thumbnail }}" alt="" loading="lazy">{% endif %}</td>
+      <td class="small"><a href="/media/{{ x.media_id }}">{{ x.date[:10] }}</a><br><span class="muted">{{ x.weekday }} {{ x.date[11:16] }}</span></td>
+      <td><span class="badge">{{ x.format_label }}</span></td>
+      <td class="small" style="max-width:260px">{{ x.topic or '—' }}{% if x.intent %} · <span class="muted">{{ x.intent }}</span>{% endif %}<br><span class="muted">{{ (x.hook_text or x.caption_excerpt)[:80] }}</span></td>
+      <td class="num">{{ x.views|num }}</td><td class="num">{{ x.reach|num }}</td><td class="num">{{ x.likes|num }}</td><td class="num">{{ x.comments|num }}</td>
+      <td class="num">{{ x.saved|num }}</td><td class="num">{{ x.shares|num }}</td><td class="num">{{ x.er_reach|dec(1, '%') }}</td>
+      <td class="num">{{ ui.idx(x.index_format.visibilita) }}</td><td class="num">{{ ui.idx(x.index_format.interazione) }}</td>
+      <td class="num">{{ ui.idx(x.index_format.interesse) }}</td><td class="num">{{ ui.idx(x.index_format.visite_profilo) }}</td>
+      <td class="num">{{ ui.idx(x.index_format.conversione) }}</td><td class="num"><strong>{{ ui.idx(x.composite) }}</strong></td>
+    </tr>
+    {% else %}<tr><td colspan="17" class="empty">Nessun contenuto nel periodo.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+
+<div class="grid g2 section">
+  <div class="card">{{ fmt_chart|svg }}</div>
+  <div class="card">{{ fmt_chart_int|svg }}</div>
+</div>
+
+<div class="grid g2 section">
+  <div class="card">
+    <h2>Cosa funziona per {{ c.name }}</h2>
+    <p class="small muted">Pattern appresi sugli ultimi 150 giorni ({{ base.n }} contenuti in baseline). Sono correlazioni osservate, non relazioni causali: la confidenza dipende dal numero di contenuti.</p>
+    {% for p in patterns %}
+      <div class="alert-row"><span class="badge {{ 'b-good' if p.lift_pct > 0 else 'b-bad' }}">{{ '+' if p.lift_pct > 0 else '' }}{{ p.lift_pct|round|int }}%</span>
+        <div class="msg small">{{ p.sentence() }}</div><span class="badge {{ 'b-accent' if p.confidence=='forte' else '' }}">{{ p.confidence }}</span></div>
+    {% else %}<div class="empty">Servono almeno 3 contenuti per gruppo per individuare pattern.</div>{% endfor %}
+  </div>
+  <div class="card">
+    <h2>Il ruolo dei contenuti</h2>
+    <p class="small muted">Non tutto si misura in visualizzazioni: i contenuti migliori per ciascun obiettivo.</p>
+    {% for o in OBJECTIVES %}
+      <h3 style="margin-top:12px">{{ o.label }} <span class="muted small">· {{ o.description }}</span></h3>
+      {% for it in roles[o.key] %}<div class="small">{{ ui.idx(it.index) }} <a href="/media/{{ it.media_id }}">{{ FORMAT_LABELS.get(it.format) }}</a> <span class="muted">{{ it.caption_excerpt[:70] }}</span></div>
+      {% else %}<div class="small muted">Metrica non disponibile per i contenuti di questo account.</div>{% endfor %}
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid g2 section">
+  <div class="card">
+    <h2>Report</h2>
+    <form method="post" action="/clients/{{ c.id }}/reports/generate" class="row" style="margin-bottom:12px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <select name="kind" style="width:auto"><option value="weekly">Settimanale (interno)</option><option value="monthly_client">Mensile cliente (bozza)</option>
+        <option value="monthly_internal">Analisi strategica mensile</option><option value="ped">Raccomandazioni PED</option></select>
+      <input type="date" name="period" value="{{ week_default.isoformat() }}" style="width:auto" title="Per i report mensili basta un giorno qualsiasi del mese">
+      <button class="btn primary">Genera</button>
+    </form>
+    {% for r in reps %}<div class="alert-row">{{ ui.report_badge(r.status) }}<div class="msg"><a href="/reports/{{ r.id }}">{{ r.title }}</a></div><span class="small muted">{{ r.created_at.strftime('%d/%m') }}</span></div>
+    {% else %}<div class="empty">Nessun report.</div>{% endfor %}
+  </div>
+  <div class="card">
+    <h2>Alert</h2>
+    {% for a in alerts %}<div class="alert-row">{{ ui.sev_badge(a.severity) }}<div class="msg small">{{ a.message }}</div>
+      <form class="inline" method="post" action="/alerts/{{ a.id }}/resolve"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm">Risolto</button></form></div>
+    {% else %}<div class="empty">Nessun alert aperto.</div>{% endfor %}
+  </div>
+</div>
+
+<div class="card section" id="collegamento">
+  <h2>Account e collegamento</h2>
+  {% for a in c.accounts %}
+  <div class="alert-row"><div class="msg"><strong>@{{ a.username }}</strong> {{ ui.status_badge(a.status) }} <span class="muted small">{{ a.account_type }}</span>
+    {% if a.status_message %}<div class="small down">{{ a.status_message }}</div>{% endif %}
+    <div class="small muted">Token valido fino al {{ a.token_expires_at.strftime('%d/%m/%Y') if a.token_expires_at else 'n/d' }} (rinnovo automatico) · ultimo aggiornamento {{ a.last_synced_at.strftime('%d/%m %H:%M') if a.last_synced_at else 'mai' }} UTC</div>
+    <details class="small"><summary>Metriche disponibili per questo account</summary>
+      {% for scope, ms in (a.metric_availability or {}).items() %}<div><strong>{{ scope }}</strong>:
+        {% for m, info in ms.items() %}<span class="badge {{ 'b-good' if info.ok else 'b-bad' }}" title="{{ info.get('reason','') }}">{{ m }}</span> {% endfor %}</div>{% endfor %}
+    </details></div>
+    <form class="inline" method="post" action="/clients/{{ c.id }}/accounts/{{ a.id }}/pause"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm">{{ 'Riattiva' if a.status=='paused' else 'Pausa' }}</button></form>
+    <form class="inline" method="post" action="/clients/{{ c.id }}/accounts/{{ a.id }}/delete" onsubmit="return confirm('Scollegare l\'account ed eliminare tutti i suoi dati?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm danger">Scollega</button></form>
+  </div>
+  {% endfor %}
+  <p class="small">Per ricollegare (token scaduto) o aggiungere un altro account, genera un link e invialo al cliente.</p>
+  {% if connect_url %}<p class="copy">{{ connect_url }}</p>{% endif %}
+  <form method="post" action="/clients/{{ c.id }}/connect-link"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Genera link di collegamento</button></form>
+  <h3 style="margin-top:14px">Ultime sincronizzazioni</h3>
+  {% for r in runs %}<div class="small">{{ r.started_at.strftime('%d/%m %H:%M') }} · {{ r.job }} · <span class="{{ 'up' if r.status=='ok' else 'down' }}">{{ r.status }}</span> · {{ r.message[:160] }}</div>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

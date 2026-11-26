@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}{{ rep.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ rep.title }}</h1>
+<div class="muted">{{ KIND_LABELS.get(rep.kind) }} · {{ ui.report_badge(rep.status) }} · analisi {{ 'AI' if rep.narrative_source=='ai' else 'a regole (AI non configurata o non disponibile)' }}
+{% if rep.approved_at %} · approvato da {{ rep.approved_by }} il {{ rep.approved_at.strftime('%d/%m/%Y %H:%M') }}{% endif %}
+{% if rep.sent_at %} · inviato il {{ rep.sent_at.strftime('%d/%m/%Y') }} ({{ rep.sent_to }}){% endif %}</div></div>
+<div class="row">
+  <a class="btn" href="/reports/{{ rep.id }}/pdf">Scarica PDF</a>
+  <a class="btn" href="/reports/{{ rep.id }}/html" target="_blank">Apri a schermo intero</a>
+  {% if rep.status not in ('approved','sent') %}<form class="inline" method="post" action="/reports/{{ rep.id }}/regenerate"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Rigenera</button></form>{% endif %}
+  {% if rep.status == 'draft' %}<form class="inline" method="post" action="/reports/{{ rep.id }}/approve" onsubmit="return confirm('Approvare il report? Dopo l\'approvazione non sarà più modificabile.')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn primary">Approva</button></form>{% endif %}
+  {% if rep.status == 'approved' %}
+    <form class="inline" method="post" action="/reports/{{ rep.id }}/send"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn primary">Invia via email</button></form>
+    <form class="inline" method="post" action="/reports/{{ rep.id }}/mark-sent"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Segna come inviato</button></form>
+  {% endif %}
+</div></div>
+{% if rep.status == 'draft' %}
+<details class="card section"><summary><strong>Modifica i testi prima dell'approvazione</strong></summary>
+<form method="post" action="/reports/{{ rep.id }}/notes"><input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for k, v in rep.narrative.items() %}{% if v is string %}<label>{{ k|replace('_',' ') }}</label><textarea name="narr__{{ k }}">{{ v }}</textarea>
+  {% elif v is sequence and (v|length == 0 or v[0] is string) %}<label>{{ k|replace('_',' ') }} (uno per riga)</label><textarea name="narr__{{ k }}">{{ v|join('\n') }}</textarea>{% endif %}{% endfor %}
+  <label>Nota dell'agenzia (in apertura del report)</label><textarea name="agency_notes">{{ rep.agency_notes }}</textarea>
+  <p><button class="btn primary">Salva modifiche</button></p></form></details>
+{% endif %}
+<iframe class="report" src="/reports/{{ rep.id }}/html" title="Anteprima report"></iframe>
+{% endblock %}

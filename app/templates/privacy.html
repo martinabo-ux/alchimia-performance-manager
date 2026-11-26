@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Privacy{% endblock %}
+{% block content %}
+<div class="card stack" style="max-width:760px;margin:0 auto">
+  <h1>Informativa sul trattamento dei dati Instagram</h1>
+  <p>{{ settings.agency_name }} utilizza le API ufficiali di Meta (Instagram API with Instagram Login) esclusivamente per leggere dati del profilo,
+    dei contenuti pubblicati e delle relative statistiche degli account dei propri clienti che hanno espressamente autorizzato l'accesso.</p>
+  <p>I dati sono usati solo per produrre analisi e report per il cliente stesso. Non vengono venduti né condivisi con terzi. I token di accesso sono conservati cifrati.</p>
+  <h2 id="cancellazione">Revoca e cancellazione</h2>
+  <p>Il titolare dell'account può revocare l'accesso dalle impostazioni di Instagram (Impostazioni &gt; App e siti web) oppure chiedere la cancellazione dei dati
+    scrivendo all'agenzia. Alla ricezione della richiesta di cancellazione da Meta, il token, le metriche e i contenuti archiviati vengono eliminati.</p>
+</div>
+{% endblock %}

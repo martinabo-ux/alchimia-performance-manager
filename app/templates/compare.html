@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Confronto clienti{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Confronto tra clienti</h1>
+<div class="muted">Solo indicatori normalizzati: percentuali, tassi e indici rispetto alla norma di ciascun cliente. I volumi assoluti non vengono confrontati, così gli account piccoli non risultano penalizzati.</div></div></div>
+<div class="card section"><div class="table-wrap"><table>
+<thead><tr><th>Cliente</th><th class="num">Crescita follower 7g</th><th class="num">Δ copertura vs sett. prec.</th><th class="num">Δ visualizzazioni</th><th class="num">Δ interazioni</th>
+<th class="num" title="Copertura media giornaliera / follower">Tasso di copertura</th><th class="num">ER mediano 30g (su copertura)</th><th class="num">Contenuti 30g</th><th class="num">Momentum</th></tr></thead>
+<tbody>{% for r in rows|sort(attribute='momentum_index', reverse=true) %}
+<tr><td><a href="/clients/{{ r.client_id }}">{{ r.name }}</a></td>
+<td class="num">{{ r.growth_7d_pct|dec(2, '%') }}</td><td class="num">{{ ui.delta(r.reach_delta_pct) }}</td><td class="num">{{ ui.delta(r.views_delta_pct) }}</td>
+<td class="num">{{ ui.delta(r.interactions_delta_pct) }}</td><td class="num">{{ r.reach_rate|dec(1, '%') }}</td><td class="num">{{ r.er_median_30d|dec(1, '%') }}</td>
+<td class="num">{{ r.posts_30d }}</td><td class="num">{{ ui.idx(r.momentum_index) }}</td></tr>
+{% endfor %}</tbody></table></div>
+<p class="small muted">Momentum = mediana dell'indice complessivo dei contenuti degli ultimi 14 giorni (100 = in linea con la norma del cliente stesso negli ultimi 120 giorni). È il modo più equo per capire chi sta migliorando rispetto a se stesso.</p></div>
+{% endblock %}

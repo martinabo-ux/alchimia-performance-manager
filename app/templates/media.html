@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Contenuto{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ FORMAT_LABELS.get(m.format) }} del {{ sc.date }}</h1>
+<div class="muted"><a href="/clients/{{ c.id }}">{{ c.name }}</a> · @{{ m.account.username }} · {{ sc.weekday }} · <a href="{{ m.permalink }}" target="_blank" rel="noopener">apri su Instagram</a></div></div></div>
+<div class="grid g3 section">
+  <div class="card">
+    {% if m.thumbnail_path %}<img class="thumb-lg" src="/media-files/{{ m.thumbnail_path }}" alt="Anteprima">{% endif %}
+    <p class="small" style="white-space:pre-wrap">{{ m.caption }}</p>
+  </div>
+  <div class="card">
+    <h2>Risultati</h2>
+    <table>
+      {% for lbl, v in [('Visualizzazioni', sc.views), ('Copertura', sc.reach), ('Mi piace', sc.likes), ('Commenti', sc.comments), ('Salvataggi', sc.saved),
+                       ('Condivisioni', sc.shares), ('Interazioni', sc.interactions), ('Visite al profilo', sc.profile_visits), ('Nuovi follow', sc.follows),
+                       ('Click link in bio', sc.bio_link_clicks), ('Tempo medio di visione (s)', sc.avg_watch_time_s)] %}
+      <tr><td>{{ lbl }}</td><td class="num">{{ v|num if v is not none else 'n/d' }}</td></tr>{% endfor %}
+      <tr><td>ER su copertura</td><td class="num">{{ sc.er_reach|dec(2, '%') }}</td></tr>
+      <tr><td>ER su follower</td><td class="num">{{ sc.er_followers|dec(2, '%') }}</td></tr>
+    </table>
+    {% if m.insights_error %}<p class="small down">Insights non disponibili: {{ m.insights_error }}</p>{% endif %}
+    <p class="small muted">Aggiornato {{ m.insights_updated_at.strftime('%d/%m %H:%M') if m.insights_updated_at else 'mai' }} UTC · {{ m.snapshots|length }} rilevazioni.</p>
+  </div>
+  <div class="card">
+    <h2>Rispetto alla norma del cliente</h2>
+    {% for o in OBJECTIVES %}<div class="alert-row"><div class="msg">{{ o.label }}<div class="small muted">{{ o.description }}</div></div>{{ ui.idx(sc.index_format[o.key]) }}</div>{% endfor %}
+    <div class="alert-row"><div class="msg"><strong>Indice complessivo</strong></div>{{ ui.idx(sc.composite) }}</div>
+    {% for k, cpm in comps.items() if cpm %}
+    <p class="small">{{ {'reach':'Copertura','views':'Visualizzazioni','saved':'Salvataggi','shares':'Condivisioni'}[k] }}: {{ cpm.delta_pct|pct }} rispetto alla mediana degli ultimi {{ cpm.n_peers }} contenuti dello stesso formato ({{ cpm.method }}).</p>
+    {% endfor %}
+  </div>
+</div>
+{% if curve %}<div class="card section">{{ curve|svg }}</div>{% endif %}
+<form class="card section" method="post" action="/media/{{ m.id }}/tags">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Classificazione del contenuto {% if m.tags %}<span class="badge">{{ {'ai':'AI','heuristic':'automatica (euristica)','manual':'manuale'}[m.tags.source] }}</span>{% endif %}</h2>
+  <p class="small muted">L'API Instagram non fornisce argomento, hook, stile o CTA: sono classificati automaticamente e puoi correggerli. Le correzioni manuali migliorano l'apprendimento.</p>
+  {% set t = m.tags %}
+  <div class="form-row">
+    <div><label>Argomento</label><input type="text" name="topic" value="{{ t.topic if t else '' }}"></div>
+    <div><label>Rubrica / pilastro</label><input type="text" name="pillar" value="{{ t.pillar if t else '' }}" list="pillars">
+      <datalist id="pillars">{% for p in c.content_pillars or [] %}<option value="{{ p }}">{% endfor %}</datalist></div>
+    <div><label>Tipologia</label><select name="intent"><option value=""></option>{% for v in INTENTS %}<option {{ 'selected' if t and t.intent==v }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Tipo di hook</label><select name="hook_type"><option value=""></option>{% for v in HOOK_TYPES %}<option {{ 'selected' if t and t.hook_type==v }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Stile di comunicazione</label><select name="communication_style"><option value=""></option>{% for v in STYLES %}<option {{ 'selected' if t and t.communication_style==v }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Presenza di persone</label><select name="people_presence"><option value=""></option>{% for v in PEOPLE %}<option {{ 'selected' if t and t.people_presence==v }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>CTA</label><select name="cta_type"><option value=""></option>{% for v in CTAS %}<option {{ 'selected' if t and t.cta_type==v }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Durata Reel (secondi)</label><input type="number" step="0.1" name="duration_sec" value="{{ m.duration_sec if m.duration_sec is not none else '' }}"></div>
+  </div>
+  <label>Hook (testo iniziale)</label><input type="text" name="hook_text" value="{{ t.hook_text if t else '' }}">
+  <label>Testo CTA</label><input type="text" name="cta_text" value="{{ t.cta_text if t else '' }}">
+  <p><button class="btn primary">Salva classificazione</button></p>
+</form>
+{% endblock %}

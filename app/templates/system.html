@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Sistema{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Sistema</h1><div class="muted">Stato integrazione, disponibilità metriche, log delle esecuzioni.</div></div></div>
+<div class="grid g2 section">
+  <div class="card"><h2>Configurazione</h2>
+    <table>
+      <tr><td>App Meta configurata</td><td>{{ 'sì' if settings.meta_app_id and settings.meta_app_secret else 'NO: impostare META_APP_ID e META_APP_SECRET' }}</td></tr>
+      <tr><td>Versione Graph API</td><td>{{ settings.meta_graph_version }}</td></tr>
+      <tr><td>Redirect URI OAuth (da registrare su Meta)</td><td class="copy">{{ oauth_redirect }}</td></tr>
+      <tr><td>Deauthorize callback</td><td class="copy">{{ settings.base_url }}/meta/deauthorize</td></tr>
+      <tr><td>Data deletion callback</td><td class="copy">{{ settings.base_url }}/meta/data-deletion</td></tr>
+      <tr><td>Motore AI</td><td>{{ settings.ai_model if settings.ai_available else 'non configurato (analisi a regole)' }}</td></tr>
+      <tr><td>Email (SMTP)</td><td>{{ settings.smtp_host or 'non configurato' }}</td></tr>
+      <tr><td>Fuso orario agenzia / giorni Meta</td><td>{{ settings.timezone }} / {{ settings.meta_insights_tz }}</td></tr>
+    </table></div>
+  <div class="card"><h2>Dati non disponibili tramite API ufficiale</h2>
+    {% for k, v in NOT_AVAILABLE.items() %}<div class="alert-row"><span class="badge b-warn">{{ k }}</span><div class="msg small">{{ v }}</div></div>{% endfor %}</div>
+</div>
+<div class="card section"><h2>Account</h2><div class="table-wrap"><table>
+<thead><tr><th>Account</th><th>Cliente</th><th>Stato</th><th>Token scade</th><th>Ultimo sync</th><th>Metriche non disponibili</th></tr></thead>
+<tbody>{% for a in accounts %}<tr><td>@{{ a.username }}{% if a.is_demo %} <span class="badge b-warn">demo</span>{% endif %}</td><td>{{ a.client.name }}</td><td>{{ ui.status_badge(a.status) }}</td>
+<td>{{ a.token_expires_at.strftime('%d/%m/%Y') if a.token_expires_at else 'n/d' }}</td><td>{{ a.last_synced_at.strftime('%d/%m %H:%M') if a.last_synced_at else 'mai' }}</td>
+<td class="small">{% for scope, ms in (a.metric_availability or {}).items() %}{% for m, info in ms.items() if not info.ok %}<span class="badge b-bad" title="{{ info.get('reason','') }}">{{ scope }}.{{ m }}</span> {% endfor %}{% endfor %}</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card"><h2>Log esecuzioni</h2><div class="table-wrap"><table>
+<thead><tr><th>Avvio (UTC)</th><th>Job</th><th>Account</th><th>Stato</th><th class="num">Chiamate API</th><th>Messaggio</th></tr></thead>
+<tbody>{% for r in runs %}<tr><td class="small">{{ r.started_at.strftime('%d/%m %H:%M:%S') }}</td><td>{{ r.job }}</td><td>{{ r.account_id or '–' }}</td>
+<td><span class="badge {{ 'b-good' if r.status=='ok' else ('b-warn' if r.status in ('partial','running') else 'b-bad') }}">{{ r.status }}</span></td>
+<td class="num">{{ r.api_calls }}</td><td class="small">{{ r.message[:240] }}</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

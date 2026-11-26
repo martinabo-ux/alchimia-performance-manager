@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Business Manager{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Collegamento al Business Manager</h1>
+<div class="muted">Un solo collegamento per tutti i clienti: ogni giorno il sistema legge gli account Instagram dei clienti gestiti dal Business Manager di {{ settings.agency_name }}.
+I nuovi vengono aggiunti in automatico, quelli rimossi vengono segnalati.</div></div></div>
+
+{% for conn in conns %}
+<div class="card section">
+  <div class="row" style="justify-content:space-between">
+    <div><h2 style="margin:0">{{ conn.name }} {% if conn.is_demo %}<span class="badge b-warn">demo</span>{% endif %}</h2>
+      <div class="small muted">System User: {{ conn.system_user_name }} ({{ conn.system_user_id }}) · token cifrato, senza scadenza ·
+        ultima lettura {{ conn.last_discovery_at.strftime('%d/%m/%Y %H:%M') if conn.last_discovery_at else 'mai' }} UTC</div></div>
+    <div class="row">
+      <span class="badge {{ 'b-good' if conn.status == 'connected' else 'b-bad' }}">{{ 'Collegato' if conn.status == 'connected' else 'Errore' }}</span>
+      <form class="inline" method="post" action="/business/{{ conn.id }}/refresh"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn primary">Aggiorna elenco clienti</button></form>
+      <form class="inline" method="post" action="/business/{{ conn.id }}/delete" onsubmit="return confirm('Rimuovere il collegamento?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger">Rimuovi</button></form>
+    </div>
+  </div>
+  {% if conn.status_message %}<p class="flash error" style="margin-top:12px">{{ conn.status_message }}</p>{% endif %}
+  <p class="small">Permessi: {% for p in required %}<span class="badge {{ 'b-good' if p in (conn.permissions or '') else 'b-bad' }}">{{ p }}</span> {% endfor %}</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Account Instagram</th><th>Pagina Facebook</th><th class="num">Follower</th><th>Stato</th><th>Ultimo aggiornamento</th><th>Cliente</th></tr></thead>
+    <tbody>{% for a in conn.accounts|sort(attribute='username') %}
+    <tr><td><strong>@{{ a.username }}</strong></td><td class="small">{{ a.page_name }}</td><td class="num">{{ a.followers_count|num }}</td>
+      <td>{{ ui.status_badge(a.status) }}{% if a.status_message %}<div class="small down">{{ a.status_message }}</div>{% endif %}</td>
+      <td class="small">{{ a.last_synced_at.strftime('%d/%m %H:%M') if a.last_synced_at else 'in attesa' }}</td>
+      <td><form class="row" method="post" action="/business/accounts/{{ a.id }}/assign"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <select name="client_id" style="width:auto">{% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if c.id == a.client_id }}>{{ c.name }}</option>{% endfor %}</select>
+        <button class="btn sm">Assegna</button> <a class="small" href="/clients/{{ a.client_id }}">apri</a></form></td></tr>
+    {% else %}<tr><td colspan="6" class="empty">Nessun account Instagram trovato. Verifica le Pagine assegnate al System User (vedi sotto).</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% set pw = (conn.last_discovery or {}).get('pages_without_instagram', []) %}
+  {% if pw %}<details class="small" style="margin-top:8px"><summary>{{ pw|length }} Pagine senza account Instagram professionale collegato</summary>
+    <ul class="list">{% for p in pw %}<li>{{ p.page_name }} ({{ p.page_id }})</li>{% endfor %}</ul>
+    <p class="muted">Per includerle: dall'app Instagram del cliente, Impostazioni → Account professionale → collega la Pagina Facebook, oppure dalla Pagina → Impostazioni → Account collegati → Instagram.</p></details>{% endif %}
+</div>
+{% endfor %}
+
+<div class="grid g2 section">
+  <div class="card">
+    <h2>{{ 'Aggiorna il token / collega un altro Business Manager' if conns else 'Collega il Business Manager' }}</h2>
+    {% if user.is_admin %}
+    <form method="post" action="/business/connect">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Nome (facoltativo)</label><input type="text" name="name" placeholder="Business Manager Alchimia Studio">
+      <label>Token del System User</label><input type="password" name="token" required autocomplete="off" placeholder="EAAG…">
+      <p class="small muted">Il token viene verificato con Meta, cifrato e non viene più mostrato. Non condividerlo via email o chat.</p>
+      <p><button class="btn primary">Collega e cerca i clienti</button></p>
+    </form>
+    {% else %}<p class="muted">Solo un amministratore può inserire il token.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Come ottenere il token (una volta sola, ~10 minuti)</h2>
+    <ol class="list small">
+      <li><strong>Prerequisito:</strong> le Pagine Facebook dei clienti devono essere nel tuo Business Manager (di proprietà o condivise come <em>partner</em>), e ogni account Instagram del cliente deve essere <strong>professionale e collegato alla sua Pagina</strong>.</li>
+      <li>business.facebook.com → <strong>Impostazioni dell'azienda → Utenti → Utenti di sistema → Aggiungi</strong>. Nome: «Alchimia Report», ruolo <em>Amministratore</em>.</li>
+      <li>Sull'utente di sistema: <strong>Assegna risorse → Pagine</strong>, seleziona le Pagine dei clienti, permesso minimo di sola lettura dei contenuti/insights (o «Controllo completo» se non disponibile). Fai lo stesso in <strong>Account Instagram</strong> se presenti.</li>
+      <li><strong>Impostazioni → Account → App</strong>: verifica che l'app del tool sia collegata al Business Manager, poi assegnala all'utente di sistema.</li>
+      <li><strong>Genera nuovo token</strong> → scegli l'app → scadenza <strong>«Mai»</strong> → permessi: {% for p in required %}<code>{{ p }}</code>{{ ', ' if not loop.last }}{% endfor %} (facoltativo <code>business_management</code>) → Genera → copia il token e incollalo qui accanto.</li>
+      <li>Ogni nuovo cliente: assegna la sua Pagina all'utente di sistema. Al successivo aggiornamento (automatico ogni mattina, o con il pulsante) comparirà da solo.</li>
+    </ol>
+  </div>
+</div>
+{% endblock %}

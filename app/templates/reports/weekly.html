@@ -1,0 +1,61 @@
+{% extends "reports/_base.html" %}{% import "reports/_m.html" as m %}
+{% block body %}
+{% set s = d.summary %}{% set dl = d.deltas %}{% set rk = d.rankings %}
+<h1>Report settimanale · {{ d.client }}</h1>
+<p class="muted">{{ d.period.start }} → {{ d.period.end }} · uso interno · confronto con la settimana precedente</p>
+{% if n.sintesi %}<div class="note">{{ n.sintesi }}</div>{% endif %}
+
+<h2>A · Andamento generale</h2>
+<div class="kpis">
+  {{ m.kpi('Visualizzazioni', s.views|num, dl.views) }}
+  {{ m.kpi('Copertura', s.reach|num, dl.reach, 'deduplicata' if s.reach_is_deduplicated else 'somma giorni') }}
+  {{ m.kpi('Interazioni', s.total_interactions|num, dl.total_interactions) }}
+  {{ m.kpi('Engagement rate', s.er_reach|dec(2, '%'), dl.er_reach, 'su copertura') }}
+  {{ m.kpi('Visite al profilo', s.profile_views|num, dl.profile_views) }}
+  {{ m.kpi('Nuovi follower', s.new_followers|num, dl.new_followers) }}
+  {{ m.kpi('Crescita netta', s.net_followers|num, none, s.followers_growth_pct|dec(2, '%')) }}
+  {{ m.kpi('Follower persi', s.lost_followers|num, dl.lost_followers, 'stima' if s.lost_followers_estimated else '', invert=true) }}
+</div>
+{{ charts.compare_bars([('Visualizz.', s.views, d.previous.views), ('Copertura', s.reach, d.previous.reach), ('Interazioni', s.total_interactions, d.previous.total_interactions),
+   ('Visite profilo', s.profile_views, d.previous.profile_views), ('Nuovi follower', s.new_followers, d.previous.new_followers)], cur_label='Questa settimana', prev_label='Precedente', title='Settimana vs settimana precedente (scala per metrica)')|svg }}
+
+<h2>B · Analisi dei singoli contenuti</h2>
+{% set comm = {} %}{% for cc in n.get('commenti_contenuti', []) %}{% set _ = comm.update({cc.media_id: cc.commento}) %}{% endfor %}
+<table>
+<tr><th></th><th>Data</th><th>Tipo</th><th>Argomento</th><th class="n">Visualizz.</th><th class="n">Copert.</th><th class="n">Like</th><th class="n">Comm.</th><th class="n">Salv.</th><th class="n">Cond.</th><th class="n">Inter.</th><th class="n">ER</th><th class="n">Indice</th></tr>
+{% for x in d.contents %}
+<tr><td>{{ m.thumb(x, thumb_base) }}</td><td>{{ x.date }}<br><span class="muted">{{ x.weekday }}</span></td><td>{{ x.format_label }}</td><td>{{ x.topic or '—' }}<br><span class="muted small">{{ x.intent }} {{ ('· hook ' ~ x.hook_type) if x.hook_type else '' }}</span></td>
+<td class="n">{{ x.views|num }}</td><td class="n">{{ x.reach|num }}</td><td class="n">{{ x.likes|num }}</td><td class="n">{{ x.comments|num }}</td><td class="n">{{ x.saved|num }}</td>
+<td class="n">{{ x.shares|num }}</td><td class="n">{{ x.interactions|num }}</td><td class="n">{{ x.er_reach|dec(1, '%') }}</td><td class="n">{{ m.idx(x.composite) }}</td></tr>
+{% if comm.get(x.media_id) %}<tr><td></td><td colspan="12" class="small muted">{{ comm.get(x.media_id) }}</td></tr>{% endif %}
+{% else %}<tr><td colspan="13" class="muted">Nessun contenuto pubblicato nella settimana.</td></tr>{% endfor %}
+</table>
+<p class="small muted">Performance rispetto agli altri contenuti: indice per formato (100 = mediana degli ultimi 90 giorni). Dettaglio per obiettivo nella dashboard.</p>
+
+<h2>C · Classifica</h2>
+<div class="two"><div>
+<h3>TOP 3</h3>{% for mid in rk.top3 %}{% set x = media_map[mid] %}<div class="box">{{ m.idx(x.composite) }} <strong>{{ x.format_label }}</strong> {{ x.date[:10] }} — {{ x.caption_excerpt[:90] }}<br><span class="small">Punti di forza: {{ x.strengths|join(', ') or 'equilibrato' }}</span></div>{% else %}<p class="muted">—</p>{% endfor %}
+</div><div>
+<h3>3 contenuti più deboli</h3>{% for mid in rk.bottom3 %}{% set x = media_map[mid] %}<div class="box">{{ m.idx(x.composite) }} <strong>{{ x.format_label }}</strong> {{ x.date[:10] }} — {{ x.caption_excerpt[:90] }}<br><span class="small">Sotto la norma: {{ x.weaknesses|join(', ') or '—' }}</span></div>{% else %}<p class="muted">Meno di 4 contenuti: classifica dei deboli non significativa.</p>{% endfor %}
+</div></div>
+<table><tr><th>Miglior Reel</th><th>Miglior carosello</th><th>Miglior argomento</th><th>Miglior format</th></tr>
+<tr><td>{% if rk.best_reel %}{{ media_map[rk.best_reel].date[:10] }} (indice {{ media_map[rk.best_reel].composite }}){% else %}—{% endif %}</td>
+<td>{% if rk.best_carousel %}{{ media_map[rk.best_carousel].date[:10] }} (indice {{ media_map[rk.best_carousel].composite }}){% else %}—{% endif %}</td>
+<td>{% if rk.best_topic %}{{ rk.best_topic.value }} (indice {{ rk.best_topic.composite }}, n={{ rk.best_topic.n }}){% else %}—{% endif %}</td>
+<td>{% if rk.best_format %}{{ rk.best_format.value }} (indice {{ rk.best_format.composite }}, n={{ rk.best_format.n }}){% else %}—{% endif %}</td></tr></table>
+
+<h2>D · Analisi strategica</h2>
+<h3>Perché alcuni contenuti hanno funzionato</h3>{{ m.list(n.get('perche_hanno_funzionato')) }}
+<h3>Perché altri hanno funzionato meno</h3>{{ m.list(n.get('perche_hanno_funzionato_meno')) }}
+<div class="two"><div><h3>Argomenti da riprendere</h3>{{ m.list(n.get('argomenti_da_riprendere')) }}</div><div><h3>Format da replicare</h3>{{ m.list(n.get('format_da_replicare')) }}</div></div>
+<h3>Contenuti da modificare</h3>{{ m.list(n.get('contenuti_da_modificare')) }}
+<h3>Nuove idee da testare</h3>{{ m.list(n.get('nuove_idee_da_testare')) }}
+{% if d.patterns_120d %}<h3>Pattern storici del cliente (120 giorni)</h3><ul class="small">{% for p in d.patterns_120d[:8] %}<li>{{ p.sentence }}</li>{% endfor %}</ul>{% endif %}
+
+<h2>E · Consigli operativi</h2>
+<h3>Idee di contenuto</h3>
+{% for i in n.get('idee_contenuto', []) %}<div class="box"><strong>{{ i.titolo }}</strong> <span class="tag">{{ i.formato }}</span> <span class="tag">obiettivo: {{ OBJ_BY_KEY[i.obiettivo].label if i.obiettivo in OBJ_BY_KEY else i.obiettivo }}</span><br>
+<span class="small"><em>Hook:</em> {{ i.hook }}</span><br>{{ i.descrizione }}<br><span class="small muted">{{ i.motivazione }}</span></div>{% endfor %}
+<h3>Format da replicare</h3>{{ m.list((n.get('format_da_replicare') or [])[:2]) }}
+<h3>Suggerimento per la strategia</h3><p>{{ n.get('suggerimento_strategia') }}</p>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "reports/_base.html" %}{% import "reports/_m.html" as m %}
+{% block body %}
+{% set dist = n.distribuzione %}
+<h1>Raccomandazioni PED · {{ d.client }}</h1>
+<p class="muted">Piano editoriale di {{ d.next_month }} · basato su {{ d.n_contents_150d }} contenuti analizzati</p>
+<div class="note">{{ n.sintesi }}</div>
+<h2>Distribuzione consigliata</h2>
+<div class="kpis">{{ m.kpi('Reel', dist.reel_pct ~ '%') }}{{ m.kpi('Caroselli', dist.caroselli_pct ~ '%') }}{{ m.kpi('Post statici', dist.post_pct ~ '%') }}
+{{ m.kpi('Contenuti nel mese', dist.post_totali_mese) }}{{ m.kpi('Storie a settimana', dist.storie_settimanali) }}</div>
+<p class="small">{{ dist.motivazione }} <span class="muted">Mix del mese appena concluso: Reel {{ d.format_mix_month.get('REEL', 0) }}%, caroselli {{ d.format_mix_month.get('CAROUSEL', 0) }}%, post {{ d.format_mix_month.get('IMAGE', 0) }}%.</span></p>
+<div class="two">
+<div><h2>Argomenti da riprendere</h2>{% for t in n.argomenti_da_riprendere %}<div class="box"><strong>{{ t.titolo }}</strong><br><span class="small">{{ t.motivazione }}</span></div>{% else %}<p class="muted">—</p>{% endfor %}</div>
+<div><h2>Contenuti da eliminare o ripensare</h2>{% for t in n.contenuti_da_eliminare_o_ripensare %}<div class="box"><strong>{{ t.titolo }}</strong><br><span class="small">{{ t.motivazione }}</span></div>{% else %}<p class="muted">—</p>{% endfor %}</div></div>
+<div class="two">
+<div><h2>Format da mantenere</h2>{% for t in n.format_da_mantenere %}<div class="box"><strong>{{ t.titolo }}</strong><br><span class="small">{{ t.motivazione }}</span></div>{% else %}<p class="muted">—</p>{% endfor %}</div>
+<div><h2>Format da ridurre</h2>{% for t in n.format_da_ridurre %}<div class="box"><strong>{{ t.titolo }}</strong><br><span class="small">{{ t.motivazione }}</span></div>{% else %}<p class="muted">Nessun format da ridurre in modo netto.</p>{% endfor %}</div></div>
+<h2>Nuove rubriche da testare</h2>
+{% for rb in n.rubriche_da_testare %}<div class="box"><strong>{{ rb.nome }}</strong> <span class="tag">{{ rb.formato }}</span> <span class="tag">{{ rb.frequenza }}</span> <span class="tag">obiettivo: {{ OBJ_BY_KEY[rb.obiettivo].label if rb.obiettivo in OBJ_BY_KEY else rb.obiettivo }}</span><br>{{ rb.descrizione }}</div>{% else %}<p class="muted">—</p>{% endfor %}
+<h2>Contenuti vincenti da riproporre in nuova versione</h2>
+{% set cand = {} %}{% for c in d.remake_candidates %}{% set _ = cand.update({c.media_id: c}) %}{% endfor %}
+{% for rm in n.contenuti_da_riproporre %}{% set x = cand.get(rm.media_id) %}<div class="box">{% if x %}{{ m.thumb(x, thumb_base) }} <strong>{{ x.format_label }} del {{ x.date[:10] }}</strong> {{ m.idx(x.composite) }} — {{ x.caption_excerpt[:80] }}<br>{% endif %}
+<span class="small"><em>Perché:</em> {{ rm.perche }}</span><br><span class="small"><em>Nuova versione:</em> {{ rm.nuova_versione }}</span></div>{% else %}<p class="muted">Nessun contenuto con indice ≥ 130 più vecchio di 3 settimane.</p>{% endfor %}
+<h2>Idee per nuovi contenuti</h2>
+{% for i in n.idee_contenuto %}<div class="box"><strong>{{ i.titolo }}</strong> <span class="tag">{{ i.formato }}</span> <span class="tag">obiettivo: {{ OBJ_BY_KEY[i.obiettivo].label if i.obiettivo in OBJ_BY_KEY else i.obiettivo }}</span><br>
+<span class="small"><em>Hook:</em> {{ i.hook }}</span><br>{{ i.descrizione }}<br><span class="small muted">{{ i.motivazione }}</span></div>{% endfor %}
+<div class="two"><div><h2>Hook suggeriti</h2>{{ m.list(n.hook_suggeriti) }}</div><div><h2>CTA suggerite</h2>{{ m.list(n.cta_suggerite) }}</div></div>
+{% if n.settimana_tipo %}<h2>Settimana tipo</h2>{{ m.list(n.settimana_tipo) }}{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Collega Instagram{% endblock %}
+{% block content %}
+<div class="center-box card stack">
+  <h1>Collega il tuo account Instagram</h1>
+  <p><strong>{{ settings.agency_name }}</strong> ti chiede di autorizzare la lettura delle statistiche del profilo Instagram di <strong>{{ c.name }}</strong>.</p>
+  <ul class="list">
+    <li>L'account deve essere <strong>professionale</strong> (Business o Creator).</li>
+    <li>Accederai direttamente su Instagram: la tua password non viene mai condivisa con noi.</li>
+    <li>Autorizziamo <strong>solo la lettura</strong> di profilo, contenuti e statistiche (permessi <em>instagram_business_basic</em> e <em>instagram_business_manage_insights</em>). Non possiamo pubblicare né scrivere messaggi.</li>
+    <li>Puoi revocare l'accesso in qualsiasi momento dalle impostazioni di Instagram (App e siti web).</li>
+  </ul>
+  {% if configured %}<a class="btn primary" href="/connect/{{ token }}/start">Continua su Instagram</a>
+  {% else %}<p class="flash error">L'integrazione con Meta non è ancora configurata dall'agenzia.</p>{% endif %}
+  <p class="small muted"><a href="/privacy">Informativa privacy</a></p>
+</div>
+{% endblock %}

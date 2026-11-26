@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Accesso{% endblock %}
+{% block content %}
+<div class="center-box card">
+  <h1>Alchimia Studio</h1>
+  <p class="muted">Social Media Performance Manager · accesso riservato al team</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ next }}">
+    <label for="email">Email</label><input id="email" type="email" name="email" required autofocus>
+    <label for="pw">Password</label><input id="pw" type="password" name="password" required>
+    <p><button class="btn primary" type="submit">Accedi</button></p>
+  </form>
+</div>
+{% endblock %}

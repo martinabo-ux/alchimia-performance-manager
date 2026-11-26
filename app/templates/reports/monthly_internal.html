@@ -1,0 +1,22 @@
+{% extends "reports/_base.html" %}{% import "reports/_m.html" as m %}
+{% block body %}
+<h1>Analisi strategica interna · {{ d.client }}</h1>
+<p class="muted">{{ d.month }} · base: {{ d.n_contents_150d }} contenuti degli ultimi 150 giorni ({{ d.n_contents_month }} nel mese)</p>
+<div class="note">{{ n.sintesi_strategica }}</div>
+<div class="two"><div><h2>Cosa funziona</h2>{{ m.list(n.cosa_funziona) }}</div><div><h2>Cosa non funziona</h2>{{ m.list(n.cosa_non_funziona) }}</div></div>
+<h2>Il ruolo dei contenuti</h2>{{ m.list(n.ruoli_dei_contenuti) }}
+<table><tr><th>Obiettivo</th><th>Migliori contenuti (indice)</th></tr>
+{% for o in OBJECTIVES %}<tr><td><strong>{{ o.label }}</strong><br><span class="muted small">{{ o.description }}</span></td><td>{% for it in d.content_roles[o.key] %}{{ m.idx(it.index) }} {{ it.format|fmt_label }} – {{ it.caption_excerpt[:60] }}<br>{% else %}n/d{% endfor %}</td></tr>{% endfor %}</table>
+<h2>Frequenza e timing</h2><p>{{ n.frequenza_e_timing }}</p>
+<table><tr><th>Settimana</th><th class="n">Contenuti</th><th class="n">Reel</th><th class="n">Caroselli</th><th class="n">Post</th><th class="n">Copertura mediana</th></tr>
+{% for w in d.posting_frequency %}<tr><td>{{ w.week_start }}</td><td class="n">{{ w.posts }}</td><td class="n">{{ w.by_format.REEL }}</td><td class="n">{{ w.by_format.CAROUSEL }}</td><td class="n">{{ w.by_format.IMAGE }}</td><td class="n">{{ w.reach_median|num }}</td></tr>{% endfor %}</table>
+<h2>Prestazioni per caratteristica</h2>
+<p class="small muted">Indice mediano per obiettivo (100 = norma). n = numero di contenuti: sotto 5 il dato è solo indicativo.</p>
+{% for dim, rows in d.by_dimension.items() if rows %}
+<h3>{{ {'format':'Formato','intent':'Tipologia','pillar':'Rubrica','topic':'Argomento','hook_type':'Hook','communication_style':'Stile','people_presence':'Persone','cta_type':'CTA','weekday':'Giorno','hour':'Fascia oraria','duration':'Durata Reel','caption_length':'Didascalia'}.get(dim, dim) }}</h3>
+<table><tr><th>Valore</th><th class="n">n</th>{% for o in OBJECTIVES %}<th class="n">{{ o.label }}</th>{% endfor %}</tr>
+{% for row in rows[:8] %}<tr><td>{{ row.value }}</td><td class="n">{{ row.n }}</td>{% for o in OBJECTIVES %}<td class="n">{{ m.idx(row[o.key]) }}</td>{% endfor %}</tr>{% endfor %}</table>
+{% endfor %}
+<h2>Rischi e segnali</h2>{{ m.list(n.rischi_e_segnali) }}
+<h2>Test proposti</h2>{{ m.list(n.test_proposti) }}
+{% endblock %}

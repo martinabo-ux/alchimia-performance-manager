@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Report{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Report</h1><div class="muted">I report destinati ai clienti restano in bozza finché non li approvi.</div></div></div>
+<form class="card section row" method="get">
+  <select name="kind" style="width:auto"><option value="">Tutti i tipi</option>{% for k, l in KIND_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if kind==k }}>{{ l }}</option>{% endfor %}</select>
+  <select name="status" style="width:auto"><option value="">Tutti gli stati</option>{% for k, l in STATUS_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if status==k }}>{{ l }}</option>{% endfor %}</select>
+  <select name="client_id" style="width:auto"><option value="0">Tutti i clienti</option>{% for c in clients %}<option value="{{ c.id }}" {{ 'selected' if client_id==c.id }}>{{ c.name }}</option>{% endfor %}</select>
+  <button class="btn">Filtra</button>
+</form>
+<div class="card"><div class="table-wrap"><table>
+<thead><tr><th>Report</th><th>Tipo</th><th>Periodo</th><th>Stato</th><th>Analisi</th><th>Creato</th></tr></thead>
+<tbody>{% for r in reps %}<tr><td><a href="/reports/{{ r.id }}">{{ r.title }}</a></td><td>{{ KIND_LABELS.get(r.kind) }}</td>
+<td class="small">{{ r.period_start.strftime('%d/%m/%Y') }} – {{ r.period_end.strftime('%d/%m/%Y') }}</td><td>{{ ui.report_badge(r.status) }}</td>
+<td class="small">{{ 'AI' if r.narrative_source=='ai' else 'regole' }}</td><td class="small muted">{{ r.created_at.strftime('%d/%m %H:%M') }}</td></tr>
+{% else %}<tr><td colspan="6" class="empty">Nessun report.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

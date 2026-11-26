@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ r.title }}</title>
+<style>
+@page { size: A4; margin: 16mm 14mm 18mm; @bottom-right { content: counter(page) " / " counter(pages); font-size: 8pt; color: #888; }
+  @bottom-left { content: "{{ settings.agency_name }} · {{ r.title|replace('"', '') }}"; font-size: 8pt; color: #888; } }
+@page cover { margin: 0; @bottom-right { content: none; } @bottom-left { content: none; } }
+:root { --brand: {{ (client.brand_color if client else '') or '#4a2fbd' }}; --ink: #191919; --ink2: #5f5f5f; --line: #e6e3dc; --soft: #f6f5f2; --good: #0b7a2a; --bad: #b42323; }
+* { box-sizing: border-box; }
+body { font-family: Inter, Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; background: #fff; }
+.wrap { max-width: 900px; margin: 0 auto; padding: {{ '0' if for_pdf else '28px 24px' }}; }
+h1 { font-size: 22pt; margin: 0 0 6px; letter-spacing: -.01em; }
+h2 { font-size: 14pt; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--brand); break-after: avoid; }
+h3 { font-size: 11pt; margin: 14px 0 6px; break-after: avoid; }
+p { margin: 0 0 8px; }
+.muted { color: var(--ink2); } .small { font-size: 8.5pt; }
+.kpis { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.kpi { flex: 1 1 130px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; break-inside: avoid; }
+.kpi .l { font-size: 8.5pt; color: var(--ink2); } .kpi .v { font-size: 15pt; font-weight: 650; } .kpi .d { font-size: 8.5pt; }
+.up { color: var(--good); } .down { color: var(--bad); } .flat { color: var(--ink2); }
+table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--ink2); font-weight: 600; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+tr { break-inside: avoid; }
+.box { background: var(--soft); border-radius: 8px; padding: 10px 12px; margin: 8px 0; break-inside: avoid; }
+.idx { display: inline-block; min-width: 30px; text-align: center; padding: 0 4px; border-radius: 4px; font-weight: 600; font-size: 8.5pt; }
+.idx.hi { background: #e3f4e7; color: var(--good); } .idx.lo { background: #fbe5e5; color: var(--bad); } .idx.mid { background: #f0eee9; color: #5f5f5f; }
+.thumb { width: 38px; height: 48px; object-fit: cover; border-radius: 4px; background: #eee; }
+.cards { display: flex; flex-wrap: wrap; gap: 10px; }
+.ccard { flex: 1 1 150px; max-width: 32%; border: 1px solid var(--line); border-radius: 8px; padding: 8px; break-inside: avoid; }
+.ccard img { width: 100%; height: 150px; object-fit: cover; border-radius: 6px; background: #eee; }
+.tag { display: inline-block; font-size: 8pt; padding: 0 6px; border-radius: 99px; background: #f0eee9; color: #5f5f5f; }
+ul { margin: 4px 0 8px; padding-left: 18px; } li { margin-bottom: 4px; }
+.chart { width: 100%; height: auto; }
+.two { display: flex; gap: 14px; } .two > div { flex: 1; min-width: 0; }
+.note { border-left: 3px solid var(--brand); padding: 6px 10px; background: var(--soft); margin: 10px 0; }
+.cover { page: cover; height: {{ '297mm' if for_pdf else 'auto' }}; padding: {{ '60mm 22mm' if for_pdf else '60px 32px' }}; background: var(--brand); color: #fff; break-after: page; }
+.cover h1 { font-size: 34pt; color: #fff; } .cover .sub { font-size: 16pt; opacity: .9; } .cover .agency { margin-top: 60mm; font-size: 11pt; opacity: .85; }
+.section { break-inside: auto; }
+.pb { break-before: page; }
+@media screen and (max-width: 700px) { .two { flex-direction: column; } .ccard { max-width: 100%; } }
+</style></head>
+<body><div class="wrap">
+{% block body %}{% endblock %}
+<p class="small muted" style="margin-top:24px">Dati: API ufficiali Meta (Instagram API). Indice 100 = norma del profilo (mediana dei contenuti dello stesso formato). Engagement rate = interazioni / copertura × 100. «n/d» = dato non fornito dall'API.
+{% if r.narrative_source == 'rules' %} Commenti generati con regole automatiche.{% endif %}</p>
+</div></body></html>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Collegamento{% endblock %}
+{% block content %}
+<div class="center-box card stack">
+  <h1>{{ 'Fatto!' if ok else 'Collegamento non riuscito' }}</h1>
+  <p>{{ msg }}</p>
+  {% if ok %}<p>Account collegato: <strong>@{{ username }}</strong>{% if client %} per {{ client.name }}{% endif %}.</p>
+    {% if missing %}<p class="flash error">Attenzione: non sono stati concessi tutti i permessi ({{ missing|join(', ') }}). Senza di essi le statistiche non sono leggibili: riapri il link e accetta tutte le autorizzazioni.</p>{% endif %}
+    <p class="muted">Puoi chiudere questa pagina.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ settings.agency_name }}{% endblock %} · Performance Manager</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if user is defined and user %}
+<header class="topbar">
+  <a class="brand" href="/">ALCHIMIA<span>·</span>STUDIO</a>
+  <nav class="nav">
+    {% set p = request.url.path %}
+    <a href="/" class="{{ 'active' if p == '/' }}">Dashboard</a>
+    <a href="/compare" class="{{ 'active' if p.startswith('/compare') }}">Confronto clienti</a>
+    <a href="/reports" class="{{ 'active' if p.startswith('/reports') }}">Report</a>
+    <a href="/clients/new" class="{{ 'active' if p == '/clients/new' }}">+ Cliente</a>
+    <a href="/business" class="{{ 'active' if p.startswith('/business') }}">Business Manager</a>
+    <a href="/system" class="{{ 'active' if p.startswith('/system') }}">Sistema</a>
+  </nav>
+  <div class="spacer"></div>
+  <span class="muted small">{{ user.email }}</span>
+  <form class="inline" method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm">Esci</button></form>
+</header>
+{% endif %}
+{% block banner %}{% endblock %}
+<main>
+  {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.msg }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

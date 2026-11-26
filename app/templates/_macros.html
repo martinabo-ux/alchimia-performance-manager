@@ -1,0 +1,34 @@
+{% macro delta(v, invert=false) -%}
+{%- if v is none -%}<span class="flat">n/d</span>
+{%- else -%}{%- set good = (v >= 0) != invert -%}
+<span class="{{ 'flat' if v|abs < 2 else ('up' if good else 'down') }}">{{ '▲' if v >= 2 else ('▼' if v <= -2 else '•') }} {{ v|pct }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro idx(v) -%}
+{%- if v is none -%}<span class="idx mid">–</span>
+{%- else -%}<span class="idx {{ 'hi' if v >= 120 else ('lo' if v <= 80 else 'mid') }}" title="100 = norma del cliente">{{ v }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro kpi(label, value, d=none, sub='', invert=false) -%}
+<div class="card kpi"><div class="label">{{ label }}</div><div class="value">{{ value }}</div>
+<div class="delta">{% if d is not none %}{{ delta(d, invert) }}{% endif %} <span class="muted">{{ sub }}</span></div></div>
+{%- endmacro %}
+
+{% macro status_badge(st) -%}
+{%- set cls = {'connected':'b-good','needs_reauth':'b-bad','error':'b-bad','paused':'b-warn'} -%}
+{%- set lbl = {'connected':'Collegato','needs_reauth':'Da ricollegare','error':'Errore','paused':'In pausa'} -%}
+<span class="badge {{ cls.get(st,'') }}">{{ lbl.get(st, st) }}</span>
+{%- endmacro %}
+
+{% macro sev_badge(sv) -%}
+{%- set cls = {'critical':'b-bad','warning':'b-warn','positive':'b-good','info':''} -%}
+{%- set lbl = {'critical':'Critico','warning':'Attenzione','positive':'Opportunità','info':'Info'} -%}
+<span class="badge {{ cls.get(sv,'') }}">{{ lbl.get(sv, sv) }}</span>
+{%- endmacro %}
+
+{% macro report_badge(st) -%}
+{%- set cls = {'draft':'b-warn','approved':'b-accent','sent':'b-good','internal':''} -%}
+<span class="badge {{ cls.get(st,'') }}">{{ STATUS_LABELS.get(st, st) }}</span>
+{%- endmacro %}

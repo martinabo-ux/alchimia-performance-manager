@@ -1,0 +1,8 @@
+{% macro delta(v, invert=false) -%}
+{%- if v is none -%}<span class="flat">n/d</span>{%- else -%}{%- set good = (v >= 0) != invert -%}
+<span class="{{ 'flat' if v|abs < 2 else ('up' if good else 'down') }}">{{ v|pct }}</span>{%- endif -%}
+{%- endmacro %}
+{% macro idx(v) -%}{%- if v is none -%}<span class="idx mid">–</span>{%- else -%}<span class="idx {{ 'hi' if v >= 120 else ('lo' if v <= 80 else 'mid') }}">{{ v }}</span>{%- endif -%}{%- endmacro %}
+{% macro kpi(l, v, d=none, sub='', invert=false) -%}<div class="kpi"><div class="l">{{ l }}</div><div class="v">{{ v }}</div><div class="d">{{ delta(d, invert) }} <span class="muted">{{ sub }}</span></div></div>{%- endmacro %}
+{% macro thumb(x, thumb_base, cls='thumb') -%}{%- if x.thumbnail -%}<img class="{{ cls }}" src="{{ thumb_base }}{{ x.thumbnail }}" alt="">{%- endif -%}{%- endmacro %}
+{% macro list(items) -%}{%- if items -%}<ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul>{%- else -%}<p class="muted">—</p>{%- endif -%}{%- endmacro %}

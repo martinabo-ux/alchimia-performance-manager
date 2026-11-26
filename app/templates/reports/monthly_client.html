@@ -1,0 +1,78 @@
+{% extends "reports/_base.html" %}{% import "reports/_m.html" as m %}
+{% block body %}
+{% set s = d.summary %}{% set p = d.previous %}{% set dl = d.deltas %}{% set ser = s.series %}
+<section class="cover">
+  <div class="sub">Report social · Instagram</div>
+  <h1>{{ d.client }}</h1>
+  <div class="sub">{{ d.month|capitalize }}</div>
+  <div class="agency">A cura di {{ settings.agency_name }}</div>
+</section>
+
+{% if r.agency_notes %}<div class="note">{{ r.agency_notes }}</div>{% endif %}
+<h2>1 · Il mese in sintesi</h2>
+<p>{{ n.sintesi }}</p>
+<div class="kpis">
+  {{ m.kpi('Visualizzazioni', s.views|num, dl.views, 'vs ' ~ d.prev_month) }}
+  {{ m.kpi('Persone raggiunte', s.reach|num, dl.reach) }}
+  {{ m.kpi('Interazioni', s.total_interactions|num, dl.total_interactions) }}
+  {{ m.kpi('Nuovi follower', s.new_followers|num, dl.new_followers) }}
+  {{ m.kpi('Visite al profilo', s.profile_views|num, dl.profile_views) }}
+  {{ m.kpi('Contenuti pubblicati', d.posts_count, none, 'mese prec.: ' ~ d.prev_posts_count) }}
+</div>
+
+<h2>2 · Crescita dell'account</h2>
+<p>{{ n.crescita_account }}</p>
+{{ charts.line_chart(ser.days, [('Follower', ser.followers_total)], title='Follower totali nel mese', zero_base=false)|svg }}
+
+<h2>3 · Visualizzazioni</h2>
+<p>{{ n.visualizzazioni }}</p>
+{{ charts.line_chart(ser.days, [('Visualizzazioni', ser.views)], title='Visualizzazioni al giorno')|svg }}
+
+<h2>4 · Copertura</h2>
+<p>{{ n.copertura }}</p>
+{{ charts.line_chart(ser.days, [('Persone raggiunte', ser.reach)], title='Persone raggiunte al giorno')|svg }}
+
+<h2>5 · Interazioni</h2>
+<p>{{ n.interazioni }}</p>
+<div class="kpis">{{ m.kpi('Mi piace', s.likes|num, dl.likes) }}{{ m.kpi('Commenti', s.comments|num, dl.comments) }}{{ m.kpi('Salvataggi', s.saves|num, dl.saves) }}{{ m.kpi('Condivisioni', s.shares|num, dl.shares) }}</div>
+<p class="small muted">Salvataggi e condivisioni indicano contenuti percepiti come utili o da consigliare: sono tra i segnali di qualità più forti.</p>
+
+<h2>6 · Follower</h2>
+<p>{{ n.follower }}</p>
+{{ charts.line_chart(ser.days, [('Nuovi follower', ser.new_followers)], title='Nuovi follower al giorno')|svg }}
+
+<h2>7 · Visite al profilo</h2>
+<p>{{ n.visite_profilo }}</p>
+
+<h2 class="pb">8 · I contenuti del mese</h2>
+<p>{{ n.analisi_contenuti }}</p>
+<table><tr><th></th><th>Data</th><th>Tipo</th><th class="n">Visualizz.</th><th class="n">Persone raggiunte</th><th class="n">Interazioni</th><th class="n">Salvataggi</th><th class="n">Condivisioni</th></tr>
+{% for x in d.contents %}<tr><td>{{ m.thumb(x, thumb_base) }}</td><td>{{ x.date[:10] }}</td><td>{{ x.format_label }}</td><td class="n">{{ x.views|num }}</td><td class="n">{{ x.reach|num }}</td>
+<td class="n">{{ x.interactions|num }}</td><td class="n">{{ x.saved|num }}</td><td class="n">{{ x.shares|num }}</td></tr>{% endfor %}</table>
+
+<h2>9 · I contenuti migliori</h2>
+<p>{{ n.top_contenuti }}</p>
+<div class="cards">{% for x in d.top_contents[:3] %}<div class="ccard">{{ m.thumb(x, thumb_base, '') }}<div class="small"><strong>{{ x.format_label }}</strong> · {{ x.date[:10] }}</div>
+<div class="small">{{ x.reach|num }} persone raggiunte · {{ x.interactions|num }} interazioni</div><div class="small muted">{{ x.caption_excerpt[:80] }}</div></div>{% endfor %}</div>
+
+<h2>10 · I formati che funzionano meglio</h2>
+<p>{{ n.format_migliori }}</p>
+{{ charts.bar_chart(d.format_chart_items, title='Persone raggiunte per contenuto, valore tipico per formato')|svg }}
+
+<h2>11 · Confronto con {{ d.prev_month }}</h2>
+<p>{{ n.confronto_mese_precedente }}</p>
+{{ charts.compare_bars([('Visualizz.', s.views, p.views), ('Persone raggiunte', s.reach, p.reach), ('Interazioni', s.total_interactions, p.total_interactions),
+   ('Visite profilo', s.profile_views, p.profile_views), ('Nuovi follower', s.new_followers, p.new_followers)], cur_label=d.month, prev_label=d.prev_month, title='Mese a confronto')|svg }}
+
+<h2>12 · Risultati raggiunti</h2>{{ m.list(n.risultati_raggiunti) }}
+<h2>13 · Opportunità di miglioramento</h2>{{ m.list(n.opportunita_miglioramento) }}
+<h2>14 · Suggerimenti per il mese successivo</h2>{{ m.list(n.suggerimenti_mese_successivo) }}
+<h2>15 · Come leggere i numeri</h2>
+<table class="small">
+<tr><td><strong>Visualizzazioni</strong></td><td>Quante volte i contenuti sono stati visti (la stessa persona può contare più volte).</td></tr>
+<tr><td><strong>Persone raggiunte (copertura)</strong></td><td>Quante persone diverse hanno visto almeno un contenuto.</td></tr>
+<tr><td><strong>Interazioni</strong></td><td>Mi piace, commenti, salvataggi e condivisioni.</td></tr>
+<tr><td><strong>Engagement rate</strong></td><td>Interazioni diviso persone raggiunte: quanto il pubblico raggiunto partecipa ({{ s.er_reach|dec(2, '%') }} questo mese).</td></tr>
+<tr><td><strong>Visite al profilo</strong></td><td>Persone che, dopo un contenuto, sono andate a vedere il profilo: un segnale di interesse verso il brand.</td></tr>
+</table>
+{% endblock %}
