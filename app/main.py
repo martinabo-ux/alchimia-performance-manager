@@ -49,6 +49,12 @@ STATUS_LABELS = {"internal": "Interno", "draft": "Bozza da approvare", "approved
 @app.on_event("startup")
 def _startup():
     init_db()
+    if s.run_scheduler_in_web:
+        from app.scheduler import build_scheduler
+        sch = build_scheduler(background=True)
+        sch.start()
+        app.state.scheduler = sch
+        log.info("Automazioni avviate nel processo web: %s", [j.id for j in sch.get_jobs()])
 
 
 @app.exception_handler(LoginRequired)

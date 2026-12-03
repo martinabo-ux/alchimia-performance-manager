@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     data_dir: Path = BASE_DIR / "data"
     timezone: str = "Europe/Rome"
     env: str = "development"  # development | production | test
+    # primo amministratore creato all'avvio se non esistono utenti (comodo su Railway/Render)
+    admin_email: str = ""
+    admin_password: str = ""
 
     # --- Meta / Instagram API with Instagram Login ---
     meta_app_id: str = ""  # "Instagram App ID" (Dashboard app > Instagram > API setup with Instagram login)
@@ -54,6 +57,7 @@ class Settings(BaseSettings):
     smtp_starttls: bool = True
 
     # --- Scheduler ---
+    run_scheduler_in_web: bool = False  # true su Railway/Render: automazioni nello stesso processo della dashboard
     daily_hour: int = 6
     daily_minute: int = 15
     weekly_day: str = "mon"
@@ -82,8 +86,32 @@ class Settings(BaseSettings):
         return self.base_url.rstrip("/") + "/oauth/instagram/callback"
 
 
+def _ensure_keys(s: Settings) -> None:
+    """Se SECRET_KEY / ENCRYPTION_KEY non sono impostate, le genera una volta e le conserva nel disco persistente."""
+    import json
+    import secrets
+
+    if s.env == "test" or (s.encryption_key and s.secret_key not in ("", "change-me")):
+        return
+    path = s.data_dir / ".keys.json"
+    try:
+        keys = json.loads(path.read_text()) if path.exists() else {}
+    except ValueError:
+        keys = {}
+    if not keys:
+        from cryptography.fernet import Fernet
+        keys = {"secret_key": secrets.token_urlsafe(48), "encryption_key": Fernet.generate_key().decode()}
+        path.write_text(json.dumps(keys))
+        path.chmod(0o600)
+    if s.secret_key in ("", "change-me"):
+        s.secret_key = keys["secret_key"]
+    if not s.encryption_key:
+        s.encryption_key = keys["encryption_key"]
+
+
 @lru_cache
 def get_settings() -> Settings:
     s = Settings()
     s.data_dir.mkdir(parents=True, exist_ok=True)
+    _ensure_keys(s)
     return s

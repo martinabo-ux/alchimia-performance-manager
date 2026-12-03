@@ -11,4 +11,4 @@ COPY app ./app
 RUN useradd -m alchimia && mkdir -p /app/data && chown -R alchimia /app
 USER alchimia
 EXPOSE 8000
-CMD ["python", "-m", "app.cli", "serve", "--port", "8000"]
+CMD ["python", "-m", "app.cli", "serve"]

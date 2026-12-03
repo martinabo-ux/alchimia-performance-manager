@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None):
     cu.add_argument("--password", help="(solo per automazioni; altrimenti viene chiesta)")
     sv = sub.add_parser("serve")
     sv.add_argument("--host", default="0.0.0.0")
-    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--port", type=int, default=int(__import__("os").environ.get("PORT", 8000)))
     sub.add_parser("worker")
     sy = sub.add_parser("sync")
     sy.add_argument("--client", type=int)

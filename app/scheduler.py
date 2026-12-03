@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 
+from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -25,9 +26,10 @@ def _wrap(fn, name):
     return run
 
 
-def build_scheduler() -> BlockingScheduler:
+def build_scheduler(background: bool = False):
     s = get_settings()
-    sch = BlockingScheduler(timezone=s.timezone, job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 3600})
+    cls = BackgroundScheduler if background else BlockingScheduler
+    sch = cls(timezone=s.timezone, job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 3600})
     sch.add_job(_wrap(jobs.run_daily, "daily"), CronTrigger(hour=s.daily_hour, minute=s.daily_minute), id="daily")
     sch.add_job(_wrap(jobs.run_recent, "recent"), CronTrigger(hour="0,12,18", minute=5), id="recent")
     sch.add_job(_wrap(jobs.run_weekly, "weekly"), CronTrigger(day_of_week=s.weekly_day, hour=s.weekly_hour, minute=0), id="weekly")

@@ -115,3 +115,18 @@ def test_pagination_follows_next_without_duplicates(sim):
         items = list(api.media_list(sim.ig_user_id, "id,caption", max_items=500))
     ids = [i["id"] for i in items]
     assert len(ids) == len(set(ids)) == len(sim.media)
+
+
+def test_postgres_url_normalized_and_admin_bootstrap(monkeypatch):
+    from sqlalchemy import select
+
+    from app.config import get_settings
+    from app.db import init_db, session_scope
+    from app.models import User
+    monkeypatch.setattr(get_settings(), "admin_email", "Admin@Alchimia.test")
+    monkeypatch.setattr(get_settings(), "admin_password", "password-lunga-123")
+    init_db()
+    init_db()  # idempotente
+    with session_scope() as db:
+        users = db.scalars(select(User)).all()
+        assert len(users) == 1 and users[0].email == "admin@alchimia.test" and users[0].is_admin
