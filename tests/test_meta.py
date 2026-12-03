@@ -147,3 +147,11 @@ def test_admin_password_follows_env(monkeypatch):
     with session_scope() as db:
         u = db.scalar(select(User).where(User.email == "a@b.it"))
         assert verify_password("nuova-password-2", u.password_hash)
+
+
+def test_http_client_logs_never_contain_tokens(caplog, sim):
+    import logging
+    caplog.set_level(logging.DEBUG)
+    with InstagramClient("SECRET_TOKEN_XYZ", transport=sim.transport()) as api:
+        api.get("me", {"fields": "id"})
+    assert "SECRET_TOKEN_XYZ" not in caplog.text

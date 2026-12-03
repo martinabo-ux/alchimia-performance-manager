@@ -22,6 +22,9 @@ from app.config import get_settings
 from app.security import redact
 
 log = logging.getLogger("alchimia.meta")
+# httpx registra a livello INFO l'URL completo di ogni richiesta, access_token compreso: mai nei log
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 
 class MetaAPIError(Exception):
