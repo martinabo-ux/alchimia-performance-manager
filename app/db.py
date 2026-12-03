@@ -58,16 +58,23 @@ def init_db():
 
 
 def _bootstrap_admin():
+    """L'utente ADMIN_EMAIL esiste sempre ed ha la password ADMIN_PASSWORD (modificabili dalle variabili d'ambiente)."""
     s = get_settings()
     if not (s.admin_email and s.admin_password):
         return
-    from sqlalchemy import func, select
+    from sqlalchemy import select
 
     from app.models import User
-    from app.security import hash_password
+    from app.security import hash_password, verify_password
+    email = s.admin_email.strip().lower()
     with session_scope() as db:
-        if not db.scalar(select(func.count(User.id))):
-            db.add(User(email=s.admin_email.strip().lower(), password_hash=hash_password(s.admin_password), is_admin=True))
+        u = db.scalar(select(User).where(User.email == email))
+        if u is None:
+            db.add(User(email=email, password_hash=hash_password(s.admin_password.strip()), is_admin=True))
+        else:
+            u.is_admin = True
+            if not verify_password(s.admin_password.strip(), u.password_hash):
+                u.password_hash = hash_password(s.admin_password.strip())
 
 
 @contextmanager

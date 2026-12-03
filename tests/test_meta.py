@@ -130,3 +130,20 @@ def test_postgres_url_normalized_and_admin_bootstrap(monkeypatch):
     with session_scope() as db:
         users = db.scalars(select(User)).all()
         assert len(users) == 1 and users[0].email == "admin@alchimia.test" and users[0].is_admin
+
+
+def test_admin_password_follows_env(monkeypatch):
+    from sqlalchemy import select
+
+    from app.config import get_settings
+    from app.db import init_db, session_scope
+    from app.models import User
+    from app.security import verify_password
+    monkeypatch.setattr(get_settings(), "admin_email", "a@b.it")
+    monkeypatch.setattr(get_settings(), "admin_password", "prima-password-1")
+    init_db()
+    monkeypatch.setattr(get_settings(), "admin_password", "nuova-password-2")
+    init_db()
+    with session_scope() as db:
+        u = db.scalar(select(User).where(User.email == "a@b.it"))
+        assert verify_password("nuova-password-2", u.password_hash)
