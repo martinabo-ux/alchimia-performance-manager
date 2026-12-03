@@ -691,15 +691,37 @@ def business_delete(conn_id: int, request: Request, user: User = Depends(current
 
 
 def _sync_connection_accounts(conn_id: int):
+    """Import iniziale in background: un account alla volta, ogni esito (anche un errore imprevisto) finisce nel log."""
+    import traceback
+
     from app.jobs import transport_for
-    try:
+    with session_scope() as db:
+        conn = db.get(BusinessConnection, conn_id)
+        todo = [a.id for a in (conn.accounts if conn else []) if a.status == "connected" and a.last_synced_at is None]
+    for acc_id in todo:
+        with session_scope() as db:  # traccia visibile subito in Sistema
+            acc = db.get(IgAccount, acc_id)
+            marker = SyncRun(account_id=acc_id, job="import_iniziale", message=f"Import di @{acc.username} in corso…")
+            db.add(marker)
+            db.flush()
+            marker_id = marker.id
+        try:
+            with session_scope() as db:
+                acc = db.get(IgAccount, acc_id)
+                run = sync_account(db, acc, transport=transport_for(acc))
+                status, msg = run.status, run.message
+            with session_scope() as db:
+                tag_client(db, db.get(IgAccount, acc_id).client, limit=120)
+        except Exception as e:  # noqa: BLE001
+            log.exception("Import iniziale fallito per account %s", acc_id)
+            tb = traceback.format_exc().strip().splitlines()
+            status, msg = "error", f"{e.__class__.__name__}: {e} · {' | '.join(tb[-4:])}"
+            with session_scope() as db:
+                acc = db.get(IgAccount, acc_id)
+                db.add(Alert(client_id=acc.client_id, account_id=acc_id, kind="sync_error", severity="critical",
+                             message=f"@{acc.username}: import non riuscito ({e.__class__.__name__}). Dettagli in Sistema.",
+                             dedupe_key=f"import:{acc_id}:{utcnow():%Y%m%d%H}"))
         with session_scope() as db:
-            conn = db.get(BusinessConnection, conn_id)
-            for acc in (conn.accounts if conn else []):
-                if acc.status == "connected" and acc.last_synced_at is None:
-                    sync_account(db, acc, transport=transport_for(acc))
-                    db.commit()
-            for c in {a.client for a in (conn.accounts if conn else [])}:
-                tag_client(db, c, limit=120)
-    except Exception:  # noqa: BLE001
-        log.exception("Import iniziale Business Manager fallito")
+            m = db.get(SyncRun, marker_id)
+            m.status, m.finished_at = status, utcnow()
+            m.message = (msg or "")[:2000]
