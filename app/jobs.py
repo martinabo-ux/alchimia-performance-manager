@@ -120,7 +120,7 @@ def run_daily(db: Session, day: date | None = None) -> dict:
     tagged = 0
     for c in db.scalars(select(Client).where(Client.active.is_(True))).all():
         tagged += tag_client(db, c, limit=60)
-    day = day or meta_today() - timedelta(days=1)
+    day = day or reports.local_yesterday()
     rep = reports.build_daily_digest(db, day)
     _alerts_from_digest(db, rep)
     _finish(run, "ok" if not sync["error"] else "partial", f"business manager {bm}, sync {sync}, token {tok}, {tagged} contenuti classificati",

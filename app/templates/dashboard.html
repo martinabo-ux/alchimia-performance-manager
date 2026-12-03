@@ -15,6 +15,27 @@
 </div>
 {% endif %}
 
+
+<div class="card section">
+  <h2>Come sono andati i contenuti di ieri · {{ yday.strftime('%d/%m/%Y') }}</h2>
+  <p class="small muted">Risultati aggiornati all'ultima sincronizzazione. Δ = scarto rispetto alla mediana degli ultimi contenuti dello stesso formato, alla stessa età quando disponibile.</p>
+  {% for c, posts in yesterday_posts %}
+    <h3 style="margin-top:12px"><a href="/clients/{{ c.id }}">{{ c.name }}</a> <span class="muted small">· {{ posts|length }} contenuti</span></h3>
+    {% if posts %}<div class="table-wrap"><table>
+      <thead><tr><th></th><th>Ora</th><th>Formato</th><th class="num">Visualizz.</th><th class="num">Copertura</th><th class="num">Δ copertura</th>
+        <th class="num">Like</th><th class="num">Comm.</th><th class="num">Salv.</th><th class="num">Condiv.</th><th class="num">ER</th><th>Aggiornato</th></tr></thead>
+      <tbody>{% for p in posts %}<tr>
+        <td>{% if p.thumbnail %}<img class="thumb" src="/media-files/{{ p.thumbnail }}" alt="" loading="lazy">{% endif %}</td>
+        <td class="small"><a href="/media/{{ p.media_id }}">{{ p.published[11:16] }}</a></td><td><span class="badge">{{ p.format }}</span>
+          <div class="small muted" style="max-width:240px">{{ p.caption_excerpt[:70] }}</div></td>
+        <td class="num">{{ p.views|num }}</td><td class="num">{{ p.reach|num }}</td>
+        <td class="num">{% if p.comparisons.reach %}{{ ui.delta(p.comparisons.reach.delta_pct) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td class="num">{{ p.likes|num }}</td><td class="num">{{ p.comments|num }}</td><td class="num">{{ p.saved|num }}</td><td class="num">{{ p.shares|num }}</td>
+        <td class="num">{{ p.er_reach|dec(1, '%') }}</td><td class="small muted">{{ p.updated or '–' }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<div class="small muted">Nessun contenuto pubblicato ieri.</div>{% endif %}
+  {% endfor %}
+</div>
+
 <div class="card section">
   <h2>Clienti · ultimi 7 giorni vs 7 precedenti</h2>
   {% if not health %}<div class="empty">Nessun cliente. <a href="/clients/new">Aggiungi il primo cliente</a>.</div>{% else %}

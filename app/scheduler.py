@@ -31,6 +31,8 @@ def build_scheduler(background: bool = False):
     cls = BackgroundScheduler if background else BlockingScheduler
     sch = cls(timezone=s.timezone, job_defaults={"coalesce": True, "max_instances": 1, "misfire_grace_time": 3600})
     sch.add_job(_wrap(jobs.run_daily, "daily"), CronTrigger(hour=s.daily_hour, minute=s.daily_minute), id="daily")
+    # alle 9:15 italiane la giornata Meta di ieri è chiusa: aggiornamento e riepilogo definitivi
+    sch.add_job(_wrap(jobs.run_daily, "daily_refresh"), CronTrigger(hour=9, minute=15), id="daily_refresh")
     sch.add_job(_wrap(jobs.run_recent, "recent"), CronTrigger(hour="0,12,18", minute=5), id="recent")
     sch.add_job(_wrap(jobs.run_weekly, "weekly"), CronTrigger(day_of_week=s.weekly_day, hour=s.weekly_hour, minute=0), id="weekly")
     sch.add_job(_wrap(jobs.run_monthly, "monthly"), CronTrigger(day=s.monthly_day, hour=s.monthly_hour, minute=0), id="monthly")

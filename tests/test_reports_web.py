@@ -272,3 +272,17 @@ def test_daily_job_runs_business_discovery(db, sim):
     db.commit()
     res = jobs.run_daily(db)
     assert res["business"]["BM"]["created"] == [sim.username] and res["sync"]["ok"] == 1
+
+
+def test_yesterday_posts_in_digest_and_dashboard(web, db, demo_client):
+    from datetime import datetime, timedelta, timezone
+    from app.models import Media
+    yday = reports.local_yesterday()
+    m = db.scalar(select(Media).order_by(Media.timestamp.desc()))
+    m.timestamp = datetime(yday.year, yday.month, yday.day, 11, 0)  # 12:00 italiane circa
+    db.commit()
+    rep = reports.build_daily_digest(db, yday)
+    cf = rep.data["clients"][0]
+    assert [p["media_id"] for p in cf["posts_yesterday"]] == [m.id]
+    assert "Contenuti pubblicati ieri" in render_report(rep)
+    assert "Come sono andati i contenuti di ieri" in web.get("/").text

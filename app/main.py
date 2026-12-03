@@ -123,6 +123,8 @@ def dashboard(request: Request, user: User = Depends(current_user), db: Session 
     digest = db.scalar(select(Report).where(Report.kind == "daily_digest").order_by(Report.period_start.desc()))
     pending = db.scalars(select(Report).where(Report.status == "draft").order_by(Report.created_at.desc())).all()
     recent_reports = db.scalars(select(Report).where(Report.kind != "daily_digest").order_by(Report.created_at.desc()).limit(8)).all()
+    yday = reports.local_yesterday()
+    yesterday_posts = [(c, reports.posts_of_day(db, c, yday)) for c in clients]
     best = []
     for c in clients:
         base = an.baseline_for(db, c, utcnow(), 90)
@@ -135,6 +137,7 @@ def dashboard(request: Request, user: User = Depends(current_user), db: Session 
     last_run = db.scalar(select(SyncRun).where(SyncRun.job == "daily").order_by(SyncRun.started_at.desc()))
     return render(request, "dashboard.html", user=user, health=health, alerts=alerts, digest=digest, pending=pending,
                   recent_reports=recent_reports, best=best[:6], peds=peds, last_run=last_run,
+                  yesterday_posts=yesterday_posts, yday=yday,
                   clients_by_id={c.id: c for c in clients})
 
 

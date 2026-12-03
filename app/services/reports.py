@@ -274,7 +274,8 @@ def build_daily_digest(db: Session, day: date) -> Report:
     rep.status = "internal"
     rep.data = data
     narr = _ai_or_none(DailyNarrative, SYSTEM_STRATEGIST, None, data,
-                       "Scrivi il riepilogo operativo di oggi per il team: una sintesi generale (3-5 frasi) e, per ogni cliente, "
+                       "Scrivi il riepilogo operativo di oggi per il team. Parti dai contenuti pubblicati IERI (posts_yesterday): come stanno andando "
+                       "rispetto ai precedenti dello stesso formato. Poi una sintesi generale (3-5 frasi) e, per ogni cliente, "
                        "un commento interpretativo breve (come farebbe un analista: cosa è successo e perché è rilevante), "
                        "una priorità e 1-3 azioni operative concrete. Commenta i contenuti nuovi confrontandoli con i precedenti "
                        "dello stesso formato usando i delta forniti (es. 'copertura +35% rispetto alla mediana degli ultimi 10 Reel').",
@@ -287,10 +288,37 @@ def build_daily_digest(db: Session, day: date) -> Report:
     return rep
 
 
+def local_yesterday() -> date:
+    """Ieri secondo il calendario italiano (non quello di Meta, che chiude la giornata alle 9:00 italiane)."""
+    return datetime.now(ZoneInfo(get_settings().timezone)).date() - timedelta(days=1)
+
+
+def posts_of_day(db: Session, c: Client, day: date) -> list[dict]:
+    """Contenuti pubblicati nel giorno `day` (ora italiana) con i risultati attuali e il confronto con i precedenti."""
+    s_utc, e_utc = local_range_to_utc(day, day)
+    now = an.utcnow()
+    peers = an.client_media(db, c, now - timedelta(days=120))
+    out = []
+    for m in an.client_media(db, c, s_utc, e_utc, include_stories=True):
+        comps = {met: an.compare_recent_post(m, peers, met) for met in ("reach", "views", "saved", "shares")}
+        local = m.timestamp.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(get_settings().timezone))
+        out.append({"media_id": m.id, "format": FORMAT_LABELS.get(m.format, m.format), "permalink": m.permalink,
+                    "published": local.strftime("%Y-%m-%d %H:%M"), "thumbnail": m.thumbnail_path,
+                    "caption_excerpt": (m.caption or "")[:120], "topic": m.tags.topic if m.tags else "",
+                    "views": m.views, "reach": m.reach, "likes": an.m_likes(m), "comments": an.m_comments(m),
+                    "saved": m.saved, "shares": m.shares, "interactions": an.m_interactions(m),
+                    "er_reach": an._r(an.er_reach(m)), "age_hours": round((now - m.timestamp).total_seconds() / 3600, 1),
+                    "updated": m.insights_updated_at.strftime("%d/%m %H:%M") if m.insights_updated_at else None,
+                    "comparisons": {k: ({**v, "delta_pct": round(v["delta_pct"], 1)} if v else None) for k, v in comps.items()}})
+    return sorted(out, key=lambda x: x["published"])
+
+
 def _daily_client_facts(db: Session, c: Client, day: date) -> dict:
     accs = an.client_accounts(db, c)
-    y = an.period_summary(db, c, day, day)
-    hist = [an.period_summary(db, c, day - timedelta(days=i), day - timedelta(days=i)) for i in range(1, 8)]
+    from app.services.sync import meta_today
+    acct_day = min(day, meta_today() - timedelta(days=1))  # ultima giornata Meta completa
+    y = an.period_summary(db, c, acct_day, acct_day)
+    hist = [an.period_summary(db, c, acct_day - timedelta(days=i), acct_day - timedelta(days=i)) for i in range(1, 8)]
     ref = {k: an.safe_median(h.get(k) for h in hist) for k in ["views", "reach", "total_interactions", "profile_views", "new_followers"]}
     now = an.utcnow()
     peers = an.client_media(db, c, now - timedelta(days=120))
@@ -313,12 +341,14 @@ def _daily_client_facts(db: Session, c: Client, day: date) -> dict:
                       "followers": a.followers_count} for a in accs],
         "yesterday": {k: y.get(k) for k in ["views", "reach", "total_interactions", "likes", "comments", "saves", "shares",
                                             "profile_views", "new_followers", "follows", "unfollows", "net_followers", "er_reach"]},
+        "account_day": acct_day.isoformat(),
+        "posts_yesterday": posts_of_day(db, c, day),
         "median_prev_7d": ref,
         "delta_vs_7d": {k: an._r(an.pct_change(y.get(k), ref[k]), 1) for k in ref},
         "new_posts": new_posts,
         "outperformers": outp[:3],
         "underperformers": underp[:3],
-        "anomalies": an.detect_anomalies(db, c, day),
+        "anomalies": an.detect_anomalies(db, c, acct_day),
         "formats_14d": formats14,
     }
 
@@ -328,6 +358,11 @@ def _daily_rules(data: dict) -> dict:
     n_anom = 0
     for cf in data["clients"]:
         lines, actions = [], []
+        py = cf.get("posts_yesterday", [])
+        if py:
+            lines.append(f"Ieri pubblicati {len(py)} contenuti.")
+        else:
+            lines.append("Ieri nessun contenuto pubblicato.")
         d = cf["delta_vs_7d"]
         if d.get("reach") is not None:
             lines.append(f"Ieri copertura {_num(cf['yesterday']['reach'])} ({_p(d['reach'])} rispetto alla mediana dei 7 giorni precedenti), "

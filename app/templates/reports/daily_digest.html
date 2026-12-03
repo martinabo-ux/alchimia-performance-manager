@@ -5,10 +5,16 @@
 {% set notes = {} %}{% for cn in n.get('clienti', []) %}{% set _ = notes.update({cn.client_id: cn}) %}{% endfor %}
 {% for cf in d.clients %}{% set cn = notes.get(cf.client_id) %}
 <h2>{{ cf.client }} {% if cn %}<span class="tag">priorità {{ cn.priorita }}</span>{% endif %}</h2>
+<h3>Contenuti pubblicati ieri ({{ d.day }})</h3>
+{% if cf.posts_yesterday %}<table><tr><th></th><th>Ora</th><th>Formato</th><th class="n">Visualizz.</th><th class="n">Copertura</th><th class="n">Δ copertura</th><th class="n">Interazioni</th><th class="n">Salv.</th><th class="n">Cond.</th><th class="n">ER</th></tr>
+{% for p in cf.posts_yesterday %}<tr><td>{{ m.thumb(p, thumb_base) }}</td><td>{{ p.published[11:16] }}</td><td>{{ p.format }}</td><td class="n">{{ p.views|num }}</td><td class="n">{{ p.reach|num }}</td>
+<td class="n">{% if p.comparisons.reach %}{{ m.delta(p.comparisons.reach.delta_pct) }}{% else %}–{% endif %}</td><td class="n">{{ p.interactions|num }}</td><td class="n">{{ p.saved|num }}</td><td class="n">{{ p.shares|num }}</td><td class="n">{{ p.er_reach|dec(1, '%') }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">Nessun contenuto pubblicato ieri.</p>{% endif %}
+<h3>Account · giornata Meta {{ cf.account_day }}</h3>
 <div class="kpis">
-  {{ m.kpi('Visualizzazioni ieri', cf.yesterday.views|num, cf.delta_vs_7d.views, 'vs mediana 7g') }}
-  {{ m.kpi('Copertura ieri', cf.yesterday.reach|num, cf.delta_vs_7d.reach, 'vs mediana 7g') }}
-  {{ m.kpi('Interazioni ieri', cf.yesterday.total_interactions|num, cf.delta_vs_7d.total_interactions, 'vs mediana 7g') }}
+  {{ m.kpi('Visualizzazioni', cf.yesterday.views|num, cf.delta_vs_7d.views, 'vs mediana 7g') }}
+  {{ m.kpi('Copertura', cf.yesterday.reach|num, cf.delta_vs_7d.reach, 'vs mediana 7g') }}
+  {{ m.kpi('Interazioni', cf.yesterday.total_interactions|num, cf.delta_vs_7d.total_interactions, 'vs mediana 7g') }}
   {{ m.kpi('Visite profilo', cf.yesterday.profile_views|num, cf.delta_vs_7d.profile_views) }}
   {{ m.kpi('Nuovi follower', cf.yesterday.new_followers|num, cf.delta_vs_7d.new_followers) }}
   {{ m.kpi('Follower persi', cf.yesterday.unfollows|num) }}
