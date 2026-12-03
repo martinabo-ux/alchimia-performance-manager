@@ -646,6 +646,7 @@ def business_connect(request: Request, token: str = Form(...), name: str = Form(
     else:
         flash(request, f"Business Manager collegato: {res['found']} account Instagram trovati, {len(res['created'])} nuovi clienti creati. "
                        "Il primo import dei dati avviene ora in background.")
+        db.commit()  # gli account devono essere salvati prima che il thread di import li legga
         threading.Thread(target=_sync_connection_accounts, args=(conn.id,), daemon=True).start()
     return RedirectResponse("/business", status_code=303)
 
@@ -659,6 +660,7 @@ def business_refresh(conn_id: int, request: Request, user: User = Depends(curren
     else:
         flash(request, f"{res['found']} account trovati · nuovi: {', '.join(res['created']) or 'nessuno'} · "
                        f"rimossi: {', '.join(res['removed']) or 'nessuno'}. I dati vengono aggiornati in background.")
+        db.commit()  # gli account devono essere salvati prima che il thread di import li legga
         threading.Thread(target=_sync_connection_accounts, args=(conn.id,), daemon=True).start()
     return RedirectResponse("/business", status_code=303)
 
