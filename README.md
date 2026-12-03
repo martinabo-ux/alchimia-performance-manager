@@ -15,6 +15,7 @@ Lo strumento interno di **Alchimia Studio** per analizzare gli account Instagram
 | [docs/01_ANALISI_TECNICA_API_META.md](docs/01_ANALISI_TECNICA_API_META.md) | **Fase 1**: dati realmente disponibili, permessi, limiti, cosa manca e alternative adottate |
 | [docs/02_ARCHITETTURA.md](docs/02_ARCHITETTURA.md) | **Fase 2**: tecnologie, costi, formule delle metriche, motore di analisi |
 | [docs/03_GUIDA_COLLEGAMENTO_E_TEST.md](docs/03_GUIDA_COLLEGAMENTO_E_TEST.md) | **Fasi 4–6**: app Meta, installazione, test su account reale, estensione, automazioni |
+| [docs/04_PUBBLICAZIONE_RAILWAY.md](docs/04_PUBBLICAZIONE_RAILWAY.md) | Pubblicazione online su Railway, passo per passo |
 
 ## Avvio rapido (sviluppo)
 
@@ -34,7 +35,7 @@ Produzione: `docker compose up -d` (vedi guida, sezione B).
 .venv/bin/python -m pytest -q
 ```
 
-La suite (33 test) usa un **simulatore della Graph API** che riproduce i formati di risposta e gli errori reali di Meta. Copre: OAuth e rinnovo token, paginazione, retry e rate limit, metriche non supportate, sincronizzazione completa e idempotente, formule, anomalie, apprendimento dei pattern, generazione dei report e dei PDF, flusso di approvazione, CSRF, onboarding del cliente, callback di cancellazione dati.
+La suite (38 test) usa un **simulatore della Graph API** che riproduce i formati di risposta e gli errori reali di Meta. Copre: OAuth e rinnovo token, paginazione, retry e rate limit, metriche non supportate, sincronizzazione completa e idempotente, formule, anomalie, apprendimento dei pattern, generazione dei report e dei PDF, flusso di approvazione, CSRF, onboarding del cliente, callback di cancellazione dati.
 
 ## Struttura
 
