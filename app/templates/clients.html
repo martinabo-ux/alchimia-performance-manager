@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui with context %}
+{% block title %}Clienti{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><span class="pill">Clienti</span><h1>I tuoi clienti</h1>
+    <div class="muted">{{ rows|length }} clienti · clicca su un cliente per vedere dati, contenuti, storico e report.</div></div>
+  <div class="row">
+    <form method="get" action="/clients" class="row"><input type="text" name="q" value="{{ q }}" placeholder="Cerca per nome o @account" style="width:260px"></form>
+    <a class="btn primary" href="/clients/new">+ Nuovo cliente</a>
+  </div>
+</div>
+<div class="grid g3">
+{% for h in rows %}{% set c = h.client %}
+  <a href="/clients/{{ c.id }}" class="card client-card" style="color:inherit; text-decoration:none; {{ 'opacity:.6' if not c.active }}">
+    <div class="row" style="justify-content:space-between; align-items:flex-start">
+      <div class="row" style="gap:12px; flex-wrap:nowrap; min-width:0">
+        <div class="avatar">{{ c.name[:1]|upper }}</div>
+        <div style="min-width:0"><div style="font-weight:800; font-size:17px; line-height:1.2">{{ c.name }}</div>
+          <div class="small muted" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{% for a in c.accounts %}@{{ a.username }}{{ ' · ' if not loop.last }}{% else %}nessun account collegato{% endfor %}</div></div>
+      </div>
+      {% if h.alerts %}<span class="badge b-warn">{{ h.alerts }} alert</span>{% endif %}
+    </div>
+    <div class="grid" style="grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:18px">
+      <div><div class="small muted">Follower</div><div style="font-size:22px; font-weight:800">{{ h.followers|num }}</div></div>
+      <div><div class="small muted">Copertura 7g</div><div style="font-size:22px; font-weight:800">{{ h.reach_7d|num }}</div>
+        <div class="small">{{ ui.delta(h.reach_delta_pct) }}</div></div>
+      <div><div class="small muted">Visualizz. 7g</div><div style="font-size:22px; font-weight:800">{{ h.views_7d|num }}</div>
+        <div class="small">{{ ui.delta(h.views_delta_pct) }}</div></div>
+    </div>
+    <div class="row" style="justify-content:space-between; margin-top:14px">
+      <div>{{ h.spark|svg }}</div>
+      <div style="text-align:right"><div class="small muted">Momentum</div>{{ ui.idx(h.momentum_index) }}</div>
+    </div>
+    <div class="small muted" style="margin-top:10px">
+      {% for a in c.accounts %}{{ ui.status_badge(a.status) }} aggiornato {{ a.last_synced_at.strftime('%d/%m %H:%M') if a.last_synced_at else 'mai' }}{% endfor %}
+      {% if not c.active %}<span class="badge">non attivo</span>{% endif %}
+    </div>
+  </a>
+{% else %}<div class="card empty" style="grid-column:1/-1">Nessun cliente{% if q %} per «{{ q }}»{% endif %}. Collega il Business Manager o aggiungi un cliente.</div>{% endfor %}
+</div>
+{% endblock %}

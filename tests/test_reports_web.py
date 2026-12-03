@@ -298,3 +298,11 @@ def test_yesterday_posts_in_digest_and_dashboard(web, db, demo_client):
     assert [p["media_id"] for p in cf["posts_yesterday"]] == [m.id]
     assert "Contenuti pubblicati ieri" in render_report(rep)
     assert "Come sono andati i contenuti di ieri" in web.get("/").text
+
+
+def test_clients_tab(web, demo_client):
+    page = web.get("/clients").text
+    assert "I tuoi clienti" in page and f"/clients/{demo_client.id}" in page
+    assert "Cliente Test" in web.get("/clients?q=cliente").text
+    assert "Nessun cliente" in web.get("/clients?q=zzz").text
+    assert "Cambia cliente" in web.get(f"/clients/{demo_client.id}").text

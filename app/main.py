@@ -158,6 +158,21 @@ def compare(request: Request, user: User = Depends(current_user), db: Session = 
 
 
 # =================================================================== clienti
+@app.get("/clients", response_class=HTMLResponse)
+def clients_list(request: Request, q: str = "", user: User = Depends(current_user), db: Session = Depends(get_session)):
+    today = meta_today()
+    rows = []
+    for c in db.scalars(select(Client).order_by(Client.active.desc(), Client.name)).all():
+        if q and q.lower() not in c.name.lower() and not any(q.lower().lstrip("@") in (a.username or "").lower() for a in c.accounts):
+            continue
+        h = an.client_health(db, c, today)
+        h["client"] = c
+        h["spark"] = charts.sparkline(h["series_reach"], width=160, height=40) if any(v is not None for v in h["series_reach"]) else ""
+        h["alerts"] = db.scalar(select(func.count(Alert.id)).where(Alert.client_id == c.id, Alert.resolved.is_(False))) or 0
+        rows.append(h)
+    return render(request, "clients.html", user=user, rows=rows, q=q)
+
+
 @app.get("/clients/new", response_class=HTMLResponse)
 def client_new_form(request: Request, user: User = Depends(current_user)):
     return render(request, "client_form.html", user=user, c=None)
@@ -256,7 +271,8 @@ def client_page(client_id: int, request: Request, days: int = 30, user: User = D
     runs = db.scalars(select(SyncRun).where(SyncRun.account_id.in_([a.id for a in c.accounts] or [0]))
                       .order_by(SyncRun.started_at.desc()).limit(8)).all()
     connect_url = f"{s.base_url.rstrip('/')}/connect/{c.connect_token}" if c.connect_token and c.connect_token_expires_at and c.connect_token_expires_at > utcnow() else None
-    return render(request, "client.html", user=user, c=c, days=days, cur=cur, prev=prev, deltas=deltas, ch=ch,
+    all_clients = db.scalars(select(Client).order_by(Client.name)).all()
+    return render(request, "client.html", user=user, c=c, days=days, all_clients=all_clients, cur=cur, prev=prev, deltas=deltas, ch=ch,
                   contents=contents, patterns=patterns, fmt_chart=fmt_chart, fmt_chart_int=fmt_chart_int, fmt_perf=fmt_perf,
                   roles=roles, alerts=alerts, reps=reps, runs=runs, connect_url=connect_url, base=base,
                   media_by_id={m.id: m for m in media}, start=start, end=end, NOT_AVAILABLE=NOT_AVAILABLE,

@@ -9,6 +9,9 @@
       {% for a in c.accounts %}@{{ a.username }} ({{ a.followers_count|num }} follower) {{ ui.status_badge(a.status) }} {% else %}nessun account collegato{% endfor %}
       · <a href="/clients/{{ c.id }}/edit">profilo strategico</a></div></div>
   <div class="row">
+    <select onchange="if(this.value) location.href='/clients/'+this.value" style="width:auto; min-width:200px" aria-label="Cambia cliente">
+      {% for oc in all_clients %}<option value="{{ oc.id }}" {{ 'selected' if oc.id == c.id }}>{{ oc.name }}</option>{% endfor %}
+    </select>
     <div class="pill-tabs">{% for d in (7, 30, 90, 180) %}<a href="?days={{ d }}" class="{{ 'active' if d == days }}">{{ d }}g</a>{% endfor %}</div>
     <form class="inline" method="post" action="/clients/{{ c.id }}/sync"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" {{ 'disabled' if not c.accounts }}>Aggiorna ora</button></form>
   </div>

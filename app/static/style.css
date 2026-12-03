@@ -151,3 +151,8 @@ iframe.report { width: 100%; height: 82vh; border: 1px solid var(--border); bord
 
 @media (min-width: 1000px) { .kpis.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kpis.k6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .kpis.k6 .kpi .value { font-size: 28px; } }
+
+.client-card { transition: transform .12s ease, box-shadow .12s ease; display: block; }
+.client-card:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(108,60,240,.12); text-decoration: none; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; flex: 0 0 44px; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; color: #fff; font-size: 18px; background: linear-gradient(135deg, #8b5cf6, #d63ec4); }
