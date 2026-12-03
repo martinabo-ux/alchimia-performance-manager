@@ -3,7 +3,7 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Centro di controllo</h1>
+  <div><span class="pill">Centro di controllo</span><h1>Come stanno andando i clienti</h1>
   <div class="muted">{{ health|length }} clienti attivi · ultimo aggiornamento automatico:
     {% if last_run %}{{ last_run.started_at.strftime('%d/%m/%Y %H:%M') }} UTC ({{ last_run.status }}){% else %}mai eseguito{% endif %}</div></div>
   <a class="btn primary" href="/clients/new">+ Nuovo cliente</a>

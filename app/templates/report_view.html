@@ -2,7 +2,7 @@
 {% import "_macros.html" as ui with context %}
 {% block title %}{{ rep.title }}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{{ rep.title }}</h1>
+<div class="page-head"><div><span class="pill">{{ KIND_LABELS.get(rep.kind) }}</span><h1>{{ rep.title }}</h1>
 <div class="muted">{{ KIND_LABELS.get(rep.kind) }} · {{ ui.report_badge(rep.status) }} · analisi {{ 'AI' if rep.narrative_source=='ai' else 'a regole (AI non configurata o non disponibile)' }}
 {% if rep.approved_at %} · approvato da {{ rep.approved_by }} il {{ rep.approved_at.strftime('%d/%m/%Y %H:%M') }}{% endif %}
 {% if rep.sent_at %} · inviato il {{ rep.sent_at.strftime('%d/%m/%Y') }} ({{ rep.sent_to }}){% endif %}</div></div>

@@ -2,7 +2,7 @@
 {% import "_macros.html" as ui with context %}
 {% block title %}Report{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Report</h1><div class="muted">I report destinati ai clienti restano in bozza finché non li approvi.</div></div></div>
+<div class="page-head"><div><span class="pill">Report</span><h1>Report e analisi</h1><div class="muted">I report destinati ai clienti restano in bozza finché non li approvi.</div></div></div>
 <form class="card section row" method="get">
   <select name="kind" style="width:auto"><option value="">Tutti i tipi</option>{% for k, l in KIND_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if kind==k }}>{{ l }}</option>{% endfor %}</select>
   <select name="status" style="width:auto"><option value="">Tutti gli stati</option>{% for k, l in STATUS_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if status==k }}>{{ l }}</option>{% endfor %}</select>

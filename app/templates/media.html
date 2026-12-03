@@ -2,7 +2,7 @@
 {% import "_macros.html" as ui with context %}
 {% block title %}Contenuto{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{{ FORMAT_LABELS.get(m.format) }} del {{ sc.date }}</h1>
+<div class="page-head"><div><span class="pill ig">{{ FORMAT_LABELS.get(m.format) }}</span><h1>{{ FORMAT_LABELS.get(m.format) }} del {{ sc.date }}</h1>
 <div class="muted"><a href="/clients/{{ c.id }}">{{ c.name }}</a> · @{{ m.account.username }} · {{ sc.weekday }} · <a href="{{ m.permalink }}" target="_blank" rel="noopener">apri su Instagram</a></div></div></div>
 <div class="grid g3 section">
   <div class="card">

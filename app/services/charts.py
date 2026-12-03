@@ -8,11 +8,11 @@ from __future__ import annotations
 from datetime import date
 from html import escape
 
-SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#6a4ce2"]
-PREV = "#9a9a9a"
+SERIES = ["#6c3cf0", "#d63ec4", "#00a888", "#f2a600", "#257de0"]
+PREV = "#b9b3cc"
 GRID = "#e6e6e6"
-TEXT = "#191919"
-TEXT2 = "#666666"
+TEXT = "#1d1a2e"
+TEXT2 = "#6b6880"
 
 
 def fmt_num(v: float | None, nd: int = 0) -> str:
@@ -71,7 +71,7 @@ def line_chart(labels: list[str], series: list[tuple[str, list[float | None]]], 
         return pad_t + h - (v - vmin) / (vmax - vmin or 1) * h
 
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" '
-           f'aria-label="{escape(title)}" font-family="Inter, Helvetica, Arial, sans-serif" class="chart">']
+           f'aria-label="{escape(title)}" font-family="DM Sans, Inter, Helvetica, Arial, sans-serif" class="chart">']
     if title:
         out.append(f'<text x="{pad_l}" y="16" font-size="12" font-weight="600" fill="{TEXT}">{escape(title)}</text>')
     for k in range(5):
@@ -106,6 +106,12 @@ def line_chart(labels: list[str], series: list[tuple[str, list[float | None]]], 
         path(prev_series[1], PREV, 'stroke-dasharray="4 4"')
     for si, (name, vals) in enumerate(series):
         color = SERIES[si % len(SERIES)]
+        if si == 0 and len(series) == 1:
+            pts = [(x(i), y(v)) for i, v in enumerate(vals) if v is not None]
+            if len(pts) > 1:
+                base = y(vmin)
+                d_ = "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in pts) + f" L{pts[-1][0]:.1f},{base:.1f} L{pts[0][0]:.1f},{base:.1f} Z"
+                out.append(f'<path d="{d_}" fill="{color}" fill-opacity="0.08"/>')
         path(vals, color)
         # hit target + tooltip per punto
         for i, v in enumerate(vals):
@@ -133,7 +139,7 @@ def bar_chart(items: list[tuple[str, float | None]], *, width: int = 640, height
               unit: str = "", reference: float | None = None, reference_label: str = "", highlight: str | None = None) -> str:
     """Barre orizzontali. `reference` disegna una linea (es. indice 100 = norma del cliente)."""
     items = [(k, v) for k, v in items if v is not None]
-    bar_h, gap = 16, 10
+    bar_h, gap = 18, 12
     pad_t = 26 if title else 8
     label_w = min(200, max([7 * len(k) for k, _ in items] + [60]))
     height = height or pad_t + len(items) * (bar_h + gap) + 18
@@ -142,15 +148,16 @@ def bar_chart(items: list[tuple[str, float | None]], *, width: int = 640, height
     vmax = _nice_max(max([v for _, v in items] + [reference or 0]))
     x0, w = label_w + 12, width - label_w - 70
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" '
-           f'aria-label="{escape(title)}" font-family="Inter, Helvetica, Arial, sans-serif" class="chart">']
+           f'aria-label="{escape(title)}" font-family="DM Sans, Inter, Helvetica, Arial, sans-serif" class="chart">']
     if title:
         out.append(f'<text x="0" y="16" font-size="12" font-weight="600" fill="{TEXT}">{escape(title)}</text>')
     for i, (k, v) in enumerate(items):
         y0 = pad_t + i * (bar_h + gap)
         bw = max(2, v / vmax * w)
-        color = SERIES[1] if highlight and k == highlight else SERIES[0]
+        color = SERIES[1] if highlight and k == highlight else (SERIES[0] if (reference is None or v >= reference) else "#a888f7")
         out.append(f'<text x="{label_w}" y="{y0 + 12}" font-size="11" text-anchor="end" fill="{TEXT}">{escape(k[:34])}</text>')
-        out.append(f'<rect x="{x0}" y="{y0}" width="{bw:.1f}" height="{bar_h}" rx="4" fill="{color}"><title>{escape(k)}: {fmt_num(v, 1 if unit == "%" else 0)}{unit}</title></rect>')
+        out.append(f'<rect x="{x0}" y="{y0}" width="{w:.1f}" height="{bar_h}" rx="9" fill="#f1edfb"/>')
+        out.append(f'<rect x="{x0}" y="{y0}" width="{bw:.1f}" height="{bar_h}" rx="9" fill="{color}"><title>{escape(k)}: {fmt_num(v, 1 if unit == "%" else 0)}{unit}</title></rect>')
         out.append(f'<text x="{x0 + bw + 6:.1f}" y="{y0 + 12}" font-size="11" fill="{TEXT2}">{fmt_num(v, 1 if unit == "%" else 0)}{unit}</text>')
     if reference:
         rx = x0 + reference / vmax * w
@@ -171,7 +178,7 @@ def compare_bars(items: list[tuple[str, float | None, float | None]], *, cur_lab
     h = height - pad_t - pad_b
     gw = width / len(items)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" '
-           f'aria-label="{escape(title)}" font-family="Inter, Helvetica, Arial, sans-serif" class="chart">']
+           f'aria-label="{escape(title)}" font-family="DM Sans, Inter, Helvetica, Arial, sans-serif" class="chart">']
     if title:
         out.append(f'<text x="0" y="16" font-size="12" font-weight="600" fill="{TEXT}">{escape(title)}</text>')
     out.append(f'<rect x="{width - 190}" y="6" width="10" height="10" rx="2" fill="{SERIES[0]}"/><text x="{width - 176}" y="15" font-size="10" fill="{TEXT2}">{escape(cur_label)}</text>')
@@ -215,7 +222,7 @@ def sparkline(vals: list[float | None], width: int = 120, height: int = 32) -> s
 
 
 def _empty(width, height, title):
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" font-family="Inter, Helvetica, Arial, sans-serif" class="chart">'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" font-family="DM Sans, Inter, Helvetica, Arial, sans-serif" class="chart">'
             f'<text x="0" y="16" font-size="12" font-weight="600" fill="{TEXT}">{escape(title)}</text>'
             f'<text x="{width / 2}" y="{height / 2 + 8}" font-size="12" text-anchor="middle" fill="{TEXT2}">Dati non ancora disponibili</text></svg>')
 

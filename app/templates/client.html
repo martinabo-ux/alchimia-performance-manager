@@ -4,7 +4,7 @@
 {% block banner %}{% if c.accounts and c.accounts[0].is_demo %}<div class="demo-banner">DATI DIMOSTRATIVI · account simulato per prova dell'interfaccia, non dati reali</div>{% endif %}{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>{{ c.name }}</h1>
+  <div><span class="pill ig">Instagram{% for a in c.accounts %} · @{{ a.username }}{% endfor %}</span><h1>{{ c.name }}</h1>
     <div class="muted">{{ c.sector or 'Settore non indicato' }} ·
       {% for a in c.accounts %}@{{ a.username }} ({{ a.followers_count|num }} follower) {{ ui.status_badge(a.status) }} {% else %}nessun account collegato{% endfor %}
       · <a href="/clients/{{ c.id }}/edit">profilo strategico</a></div></div>
@@ -24,7 +24,9 @@
 </div>
 {% else %}
 
-<div class="kpis">
+<p style="font-size:19px; margin:-6px 0 20px; color:var(--text-2); max-width:1000px">Negli ultimi {{ days }} giorni <b style="color:var(--text)">{{ cur.reach|num }} persone raggiunte</b>,
+  {{ cur.views|num }} visualizzazioni e {{ cur.total_interactions|num }} interazioni{% if deltas.reach is not none %}: copertura {{ 'in crescita' if deltas.reach >= 0 else 'in calo' }} del {{ deltas.reach|abs|round|int }}% sul periodo precedente{% endif %}.</p>
+<div class="kpis k4">
   {{ ui.kpi('Visualizzazioni', cur.views|num, deltas.views) }}
   {{ ui.kpi('Copertura', cur.reach|num, deltas.reach, '' if cur.reach_is_deduplicated else 'somma giornaliera') }}
   {{ ui.kpi('Interazioni', cur.total_interactions|num, deltas.total_interactions) }}
@@ -34,7 +36,7 @@
   {{ ui.kpi('Crescita netta', (('+' if (cur.net_followers or 0) >= 0 else '') ~ (cur.net_followers|num)) if cur.net_followers is not none else 'n/d', none, cur.followers_growth_pct|dec(2, '%')) }}
   {{ ui.kpi('Follower persi', cur.lost_followers|num, deltas.lost_followers, 'stima' if cur.lost_followers_estimated else '', invert=true) }}
 </div>
-<div class="kpis">
+<div class="kpis k6">
   {{ ui.kpi('Mi piace', cur.likes|num, deltas.likes) }}
   {{ ui.kpi('Commenti', cur.comments|num, deltas.comments) }}
   {{ ui.kpi('Salvataggi', cur.saves|num, deltas.saves) }}

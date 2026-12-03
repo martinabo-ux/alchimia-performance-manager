@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ c.name if c else 'Nuovo cliente' }}{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>{{ 'Profilo strategico · ' ~ c.name if c else 'Nuovo cliente' }}</h1>
+<div class="page-head"><div><span class="pill">Profilo strategico</span><h1>{{ 'Profilo strategico · ' ~ c.name if c else 'Nuovo cliente' }}</h1>
 <div class="muted">Queste informazioni guidano il motore di analisi: servono a produrre consigli specifici per il cliente, non generici.</div></div></div>
 <form method="post" class="card" action="{{ '/clients/%d/edit'|format(c.id) if c else '/clients/new' }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
