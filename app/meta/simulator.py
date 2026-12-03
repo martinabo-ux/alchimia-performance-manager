@@ -253,11 +253,25 @@ class GraphSimulator:
         if bad:
             return self._err(400, 100, f"(#100) The value must be a valid insights metric: {bad[0]}")
         tz = ZoneInfo("America/Los_Angeles")
-        since = datetime.fromtimestamp(int(q["since"]), tz)
-        until = datetime.fromtimestamp(int(q["until"]), tz)
-        if (until - since).days > 90:
+        if "since" not in q and metrics != ["follower_demographics"]:
+            return self._err(400, 100, "(#100) since/until required")
+        if metrics == ["follower_demographics"]:
+            since = until = None
+        else:
+            since = datetime.fromtimestamp(int(q["since"]), tz)
+        until = datetime.fromtimestamp(int(q["until"]), tz) if since else None
+        if since and (until - since).days > 90:
             return self._err(400, 100, "(#100) The since and until range must be less than 90 days")
         data = []
+        if metrics == ["follower_demographics"]:
+            bd = q.get("breakdown", "country")
+            vals = {"country": {"IT": 6200, "CH": 900, "DE": 400, "FR": 300, "US": 200},
+                    "age": {"18-24": 1500, "25-34": 3600, "35-44": 2400, "45-54": 900, "55-64": 400},
+                    "gender": {"F": 6900, "M": 1300, "U": 200}}[bd]
+            return httpx.Response(200, json={"data": [{"name": "follower_demographics", "period": "lifetime", "total_value": {"breakdowns": [
+                {"dimension_keys": [bd], "results": [{"dimension_values": [k], "value": v} for k, v in vals.items()]}]}}]})
+        if "since" not in q:
+            return self._err(400, 100, "(#100) since/until required")
         if metrics == ["follower_count"]:
             vals = []
             d = since

@@ -8,6 +8,7 @@
   <div class="form-row">
     <div><label>Nome cliente *</label><input type="text" name="name" value="{{ c.name if c else '' }}" required></div>
     <div><label>Settore</label><input type="text" name="sector" value="{{ c.sector if c else '' }}" placeholder="es. cosmetica naturale, ristorazione, studio dentistico"></div>
+    <div><label>Obiettivo contenuti a settimana</label><input type="number" min="1" max="21" name="weekly_posts_target" value="{{ (c.weekly_posts_target if c else 3) or 3 }}"></div>
     <div><label>Colore brand (report)</label><input type="text" name="brand_color" value="{{ c.brand_color if c else '#6b4eff' }}"></div>
   </div>
   <label>Posizionamento e identità</label><textarea name="positioning" placeholder="Cosa rende unico il brand, valori, fascia di prezzo">{{ c.positioning if c else '' }}</textarea>

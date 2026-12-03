@@ -218,3 +218,123 @@ def _empty(width, height, title):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" font-family="Inter, Helvetica, Arial, sans-serif" class="chart">'
             f'<text x="0" y="16" font-size="12" font-weight="600" fill="{TEXT}">{escape(title)}</text>'
             f'<text x="{width / 2}" y="{height / 2 + 8}" font-size="12" text-anchor="middle" fill="{TEXT2}">Dati non ancora disponibili</text></svg>')
+
+
+# ============================================================ stile "slide" (report cliente)
+VIOLET = "#6c3cf0"
+MAGENTA = "#d63ec4"
+VIOLET_LIGHT = "#c9b8fb"
+MAGENTA_LIGHT = "#e9a8de"
+TRACK = "#efeaf9"
+INK = "#1d1a2e"
+INK2 = "#6b6880"
+FONT = "DM Sans, Inter, Helvetica, Arial, sans-serif"
+
+
+def donut(segments: list[tuple[str, float | None, str]], center: str = "", size: int = 240, stroke: int = 34) -> str:
+    """Ciambella: segments = [(etichetta, valore, colore)]."""
+    import math
+    vals = [(l, v or 0, c) for l, v, c in segments if v]
+    tot = sum(v for _, v, _ in vals)
+    r = (size - stroke) / 2
+    cx = cy = size / 2
+    circ = 2 * math.pi * r
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" font-family="{FONT}" role="img">']
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{TRACK}" stroke-width="{stroke}"/>')
+    off = 0.0
+    for label, v, color in vals:
+        frac = v / tot if tot else 0
+        dash = max(frac * circ - 2, 0.1)
+        out.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{color}" stroke-width="{stroke}" '
+                   f'stroke-dasharray="{dash:.1f} {circ:.1f}" stroke-dashoffset="{-off:.1f}" stroke-linecap="butt" '
+                   f'transform="rotate(-90 {cx} {cy})"><title>{escape(label)}: {fmt_num(v)}</title></circle>')
+        off += frac * circ
+    if center:
+        out.append(f'<text x="{cx}" y="{cy + 8}" text-anchor="middle" font-size="{size // 11}" font-weight="700" fill="{INK}">{escape(center)}</text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def week_bars(labels: list[str], values: list[float], target: float | None = None, width: int = 640, height: int = 300) -> str:
+    """Barre verticali per settimana, viola pieno se raggiunge l'obiettivo, viola chiaro se sotto; linea tratteggiata dell'obiettivo."""
+    if not values:
+        return _empty(width, height, "")
+    pad_l, pad_r, pad_t, pad_b = 36, 10, 28, 34
+    w, h = width - pad_l - pad_r, height - pad_t - pad_b
+    vmax = max(max(values), target or 0, 1)
+    vmax = vmax * 1.1
+    n = len(values)
+    slot = w / n
+    bw = min(46, slot * 0.62)
+    y = lambda v: pad_t + h - v / vmax * h  # noqa: E731
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" font-family="{FONT}" role="img">']
+    import math
+    step = max(1, math.ceil(vmax / 5))
+    gv = 0
+    while gv <= vmax:
+        out.append(f'<line x1="{pad_l}" x2="{width - pad_r}" y1="{y(gv):.1f}" y2="{y(gv):.1f}" stroke="#ece9f3"/>'
+                   f'<text x="{pad_l - 10}" y="{y(gv) + 4:.1f}" font-size="12" text-anchor="end" fill="{INK2}">{gv}</text>')
+        gv += step
+    for i, v in enumerate(values):
+        x = pad_l + i * slot + (slot - bw) / 2
+        ok = target is None or v >= target
+        color = VIOLET if ok else VIOLET_LIGHT
+        bh = max(v / vmax * h, 0)
+        out.append(f'<path d="{_rounded_top(x, y(v), bw, bh, 6)}" fill="{color}"><title>{escape(labels[i])}: {fmt_num(v)}</title></path>')
+        out.append(f'<text x="{x + bw / 2:.1f}" y="{y(v) - 8:.1f}" font-size="14" font-weight="700" text-anchor="middle" fill="{INK}">{fmt_num(v)}</text>')
+        out.append(f'<text x="{x + bw / 2:.1f}" y="{height - 10}" font-size="12" text-anchor="middle" fill="{INK2}">{escape(labels[i])}</text>')
+    if target:
+        out.append(f'<line x1="{pad_l}" x2="{width - pad_r}" y1="{y(target):.1f}" y2="{y(target):.1f}" stroke="{MAGENTA}" stroke-width="2" stroke-dasharray="6 5"/>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def _rounded_top(x, y, w, h, r):
+    r = min(r, w / 2, h) if h > 0 else 0
+    return (f"M{x:.1f},{y + h:.1f} L{x:.1f},{y + r:.1f} Q{x:.1f},{y:.1f} {x + r:.1f},{y:.1f} "
+            f"L{x + w - r:.1f},{y:.1f} Q{x + w:.1f},{y:.1f} {x + w:.1f},{y + r:.1f} L{x + w:.1f},{y + h:.1f} Z")
+
+
+def grouped_bars(categories: list[str], prev: list[float | None], cur: list[float | None], width: int = 640, height: int = 300) -> str:
+    """Barre affiancate periodo precedente (viola chiaro) / attuale (viola), ciascuna categoria in scala propria."""
+    pad_t, pad_b = 30, 34
+    h = height - pad_t - pad_b
+    n = len(categories)
+    slot = width / max(n, 1)
+    bw = min(46, slot * 0.3)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" font-family="{FONT}" role="img">']
+    for i, cat in enumerate(categories):
+        p, c = prev[i], cur[i]
+        m = max(p or 0, c or 0) or 1
+        cx = i * slot + slot / 2
+        for j, (v, color) in enumerate(((p, VIOLET_LIGHT), (c, VIOLET))):
+            if v is None:
+                continue
+            bh = v / m * h * 0.92
+            x = cx - bw - 4 + j * (bw + 8)
+            yy = pad_t + h - bh
+            out.append(f'<path d="{_rounded_top(x, yy, bw, bh, 6)}" fill="{color}"><title>{escape(cat)}: {fmt_num(v)}</title></path>')
+            out.append(f'<text x="{x + bw / 2:.1f}" y="{yy - 7:.1f}" font-size="14" font-weight="700" text-anchor="middle" fill="{INK}">{fmt_num(v)}</text>')
+        out.append(f'<text x="{cx:.1f}" y="{height - 10}" font-size="13" text-anchor="middle" fill="{INK2}">{escape(cat)}</text>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def hbars(items: list[tuple[str, float | None]], color: str = VIOLET, width: int = 460, row: int = 44, light_after: int | None = None,
+          light_color: str = "#a888f7", value_suffix: str = "") -> str:
+    """Barre orizzontali con binario, solo grafico (le etichette sono HTML per poter contenere link)."""
+    items = [(k, v) for k, v in items if v is not None]
+    if not items:
+        return ""
+    vmax = max(v for _, v in items) or 1
+    height = row * len(items)
+    bar_w = width - 70
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" font-family="{FONT}" role="img">']
+    for i, (k, v) in enumerate(items):
+        y0 = i * row + (row - 24) / 2
+        c = color if (light_after is None or i < light_after) else light_color
+        out.append(f'<rect x="0" y="{y0:.1f}" width="{bar_w}" height="24" rx="12" fill="{TRACK}"/>')
+        out.append(f'<rect x="0" y="{y0:.1f}" width="{max(v / vmax * bar_w, 8):.1f}" height="24" rx="12" fill="{c}"><title>{escape(k)}: {fmt_num(v)}</title></rect>')
+        out.append(f'<text x="{bar_w + 12}" y="{y0 + 17:.1f}" font-size="15" font-weight="700" fill="{INK}">{fmt_num(v)}{value_suffix}</text>')
+    out.append("</svg>")
+    return "".join(out)

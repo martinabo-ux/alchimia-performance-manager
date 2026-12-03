@@ -169,6 +169,10 @@ def _apply_client_form(c: Client, form) -> None:
         if f in form:
             setattr(c, f, str(form.get(f) or "").strip())
     c.content_pillars = [p.strip() for p in str(form.get("content_pillars") or "").split("\n") if p.strip()]
+    try:
+        c.weekly_posts_target = max(1, min(21, int(str(form.get("weekly_posts_target") or "3"))))
+    except ValueError:
+        c.weekly_posts_target = 3
 
 
 @app.post("/clients/new", dependencies=[Depends(verify_csrf)])
@@ -310,7 +314,7 @@ def account_delete(client_id: int, account_id: int, request: Request, user: User
 
 @app.post("/clients/{client_id}/reports/generate", dependencies=[Depends(verify_csrf)])
 def client_generate_report(client_id: int, request: Request, kind: str = Form(...), period: str = Form(...),
-                           user: User = Depends(current_user), db: Session = Depends(get_session)):
+                           period_end: str = Form(""), user: User = Depends(current_user), db: Session = Depends(get_session)):
     c = db.get(Client, client_id) or _404()
     try:
         d = date.fromisoformat(period if len(period) > 7 else period + "-01")
@@ -318,8 +322,17 @@ def client_generate_report(client_id: int, request: Request, kind: str = Form(..
         flash(request, "Periodo non valido", "error")
         return RedirectResponse(f"/clients/{c.id}", status_code=303)
     tag_client(db, c, limit=80)
+    d_end = None
+    if period_end:
+        try:
+            d_end = date.fromisoformat(period_end)
+        except ValueError:
+            d_end = None
+    if kind == "monthly_client" and d_end and d_end < d:
+        flash(request, "La data di fine deve essere successiva alla data di inizio", "error")
+        return RedirectResponse(f"/clients/{c.id}", status_code=303)
     builders = {"weekly": lambda: reports.build_weekly(db, c, d - timedelta(days=d.weekday())),
-                "monthly_client": lambda: reports.build_monthly_client(db, c, d),
+                "monthly_client": (lambda: reports.build_client_report(db, c, d, d_end)) if d_end else (lambda: reports.build_monthly_client(db, c, d)),
                 "monthly_internal": lambda: reports.build_monthly_internal(db, c, d),
                 "ped": lambda: reports.build_ped(db, c, d)}
     if kind not in builders:
@@ -478,7 +491,7 @@ def report_regenerate(report_id: int, request: Request, user: User = Depends(cur
     elif rep.kind == "weekly":
         new = reports.build_weekly(db, c, rep.period_start)
     elif rep.kind == "monthly_client":
-        new = reports.build_monthly_client(db, c, rep.period_start)
+        new = reports.build_client_report(db, c, rep.period_start, rep.period_end)
     elif rep.kind == "monthly_internal":
         new = reports.build_monthly_internal(db, c, rep.period_start)
     else:

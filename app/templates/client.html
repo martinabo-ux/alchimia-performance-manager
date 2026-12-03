@@ -107,11 +107,13 @@
     <h2>Report</h2>
     <form method="post" action="/clients/{{ c.id }}/reports/generate" class="row" style="margin-bottom:12px">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <select name="kind" style="width:auto"><option value="weekly">Settimanale (interno)</option><option value="monthly_client">Mensile cliente (bozza)</option>
+      <select name="kind" style="width:auto"><option value="monthly_client">Report cliente (slide, bozza)</option><option value="weekly">Settimanale (interno)</option>
         <option value="monthly_internal">Analisi strategica mensile</option><option value="ped">Raccomandazioni PED</option></select>
-      <input type="date" name="period" value="{{ week_default.isoformat() }}" style="width:auto" title="Per i report mensili basta un giorno qualsiasi del mese">
+      <label style="margin:0">dal</label><input type="date" name="period" value="{{ month_default.isoformat() }}" style="width:auto">
+      <label style="margin:0">al</label><input type="date" name="period_end" value="" style="width:auto" title="Facoltativo: lascia vuoto per il mese intero (report cliente) o la settimana">
       <button class="btn primary">Genera</button>
     </form>
+    <p class="small muted" style="margin-top:-6px">Report cliente: con solo "dal" usa il mese intero; con "dal" e "al" un periodo personalizzato (es. 18/09 → 30/11).</p>
     {% for r in reps %}<div class="alert-row">{{ ui.report_badge(r.status) }}<div class="msg"><a href="/reports/{{ r.id }}">{{ r.title }}</a></div><span class="small muted">{{ r.created_at.strftime('%d/%m') }}</span></div>
     {% else %}<div class="empty">Nessun report.</div>{% endfor %}
   </div>

@@ -156,6 +156,7 @@ def sync_account(db: Session, acc: IgAccount, *, transport: httpx.BaseTransport 
             _sync_account_days(ctx, api, days)
             _sync_follower_count(ctx, api)
             _backfill_followers(ctx)
+            _sync_audience(ctx, api)
             _sync_media(ctx, api, max_items=get_settings().backfill_media if first_sync else 60)
             _sync_media_insights(ctx, api, now=now, only_recent=False)
         else:
@@ -299,6 +300,36 @@ def _sync_follower_count(ctx: SyncContext, api: InstagramClient):
         d = parse_ig_time(end_time).astimezone(meta_tz()).date() - timedelta(days=1)
         row = _upsert_day(ctx.db, acc, d)
         row.new_followers = int(val or 0)
+
+
+def _sync_audience(ctx: SyncContext, api: InstagramClient):
+    """Pubblico (paesi, età, genere) da follower_demographics: aggiornato al massimo una volta a settimana."""
+    acc = ctx.acc
+    aud = dict(acc.audience or {})
+    last = aud.get("fetched_at")
+    if last and utcnow() - datetime.fromisoformat(last) < timedelta(days=7):
+        return
+    if "follower_demographics" in _known_unsupported(acc, "account"):
+        return
+    out: dict = {}
+    unsup: dict[str, str] = {}
+    for bd in ("country", "age", "gender"):
+        try:
+            data = api.get(f"{acc.ig_user_id}/insights", {"metric": "follower_demographics", "period": "lifetime",
+                                                         "metric_type": "total_value", "timeframe": "this_month", "breakdown": bd})
+        except MetaAPIError as e:
+            if isinstance(e, (TokenInvalidError, PermissionDeniedError)):
+                raise
+            unsup["follower_demographics"] = e.message
+            break
+        from app.meta.client import parse_insights
+        v = parse_insights(data).get("follower_demographics")
+        if isinstance(v, dict):
+            out[bd] = v.get("breakdown", {})
+    _record_avail(acc, "account", ["follower_demographics"] if out else [], unsup)
+    if out:
+        out["fetched_at"] = utcnow().isoformat(timespec="seconds")
+        acc.audience = out
 
 
 def _backfill_followers(ctx: SyncContext):

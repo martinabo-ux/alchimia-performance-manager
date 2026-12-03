@@ -37,21 +37,33 @@ def test_monthly_client_is_draft_and_pdf(db, demo_client, sim):
     rep = reports.build_monthly_client(db, demo_client, _prev_month(), transport=sim.transport())
     assert rep.status == "draft"
     html = render_report(rep)
-    for i in range(1, 16):
-        assert f">{i} · " in html, f"sezione {i} mancante"
+    for part in ("Report social", "Sintesi", "costanza di pubblicazione", "Reel e post", "contenuti migliori", "pubblico",
+                 "Cosa ha funzionato e dove crescere", "Prossimi passi"):
+        assert part in html, part
+    assert html.count('class="slide') == 9  # 8 slide + pubblico (il simulatore fornisce i dati demografici)
     path = generate_pdf(rep)
     assert path.read_bytes()[:4] == b"%PDF" and path.stat().st_size > 20_000
     with pytest.raises(SendError):
         send_report(rep, ["cliente@example.com"])  # non approvato -> non inviabile
 
 
+def test_custom_period_client_report(db, demo_client, sim):
+    end = meta_today() - timedelta(days=1)
+    start = end - timedelta(days=69)
+    rep = reports.build_client_report(db, demo_client, start, end, transport=sim.transport())
+    d = rep.data
+    assert rep.status == "draft" and len(d["weeks"]) >= 10 and d["posts_count"] > 0
+    assert d["reel_views"] and d["top_reach"] and d["audience"]["country"][0]["label"] == "Italia"
+    assert len(rep.narrative["proposte"]) == 6 and rep.narrative["titolo_sintesi"]
+
+
 def test_approved_report_is_never_overwritten(db, demo_client, sim):
     rep = reports.build_monthly_client(db, demo_client, _prev_month(), transport=sim.transport())
     rep.status = "approved"
-    rep.narrative = {**rep.narrative, "sintesi": "TESTO APPROVATO"}
+    rep.narrative = {**rep.narrative, "titolo_sintesi": "TESTO APPROVATO"}
     db.flush()
     again = reports.build_monthly_client(db, demo_client, _prev_month(), transport=sim.transport())
-    assert again.id == rep.id and again.narrative["sintesi"] == "TESTO APPROVATO"
+    assert again.id == rep.id and again.narrative["titolo_sintesi"] == "TESTO APPROVATO"
 
 
 def test_ped_and_internal(db, demo_client):
@@ -161,11 +173,11 @@ def test_report_approval_workflow(web, db, demo_client):
                                                                       "period": _prev_month().isoformat()}, follow_redirects=False)
     rid = int(r.headers["location"].rsplit("/", 1)[1])
     assert web.get(f"/reports/{rid}").status_code == 200
-    web.post(f"/reports/{rid}/notes", data={"csrf": web.csrf, "narr__sintesi": "Sintesi rivista dal team", "agency_notes": "Nota"})
+    web.post(f"/reports/{rid}/notes", data={"csrf": web.csrf, "narr__titolo_sintesi": "Sintesi rivista dal team", "agency_notes": "Nota"})
     web.post(f"/reports/{rid}/mark-sent", data={"csrf": web.csrf})
     db.expire_all()
     rep = db.get(Report, rid)
-    assert rep.status == "draft" and rep.narrative["sintesi"] == "Sintesi rivista dal team"  # non inviabile da bozza
+    assert rep.status == "draft" and rep.narrative["titolo_sintesi"] == "Sintesi rivista dal team"  # non inviabile da bozza
     web.post(f"/reports/{rid}/approve", data={"csrf": web.csrf})
     db.expire_all()
     rep = db.get(Report, rid)

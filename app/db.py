@@ -54,7 +54,35 @@ def init_db():
     from app import models  # noqa: F401  registra i modelli
 
     Base.metadata.create_all(get_engine())
+    _add_missing_columns()
     _bootstrap_admin()
+
+
+def _add_missing_columns():
+    """Migrazione leggera: aggiunge alle tabelle esistenti le colonne nuove del modello (mai rimuove o modifica dati)."""
+    from sqlalchemy import inspect, text
+
+    eng = get_engine()
+    insp = inspect(eng)
+    with eng.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            existing = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name in existing:
+                    continue
+                coltype = col.type.compile(dialect=eng.dialect)
+                default = ""
+                if col.default is not None and getattr(col.default, "is_scalar", False):
+                    v = col.default.arg
+                    if isinstance(v, bool):
+                        default = f" DEFAULT {'TRUE' if v else 'FALSE'}" if eng.dialect.name != "sqlite" else f" DEFAULT {int(v)}"
+                    elif isinstance(v, (int, float)):
+                        default = f" DEFAULT {v}"
+                    elif isinstance(v, str):
+                        default = " DEFAULT '" + v.replace("'", "''") + "'"
+                conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {coltype}{default}'))
 
 
 def _bootstrap_admin():

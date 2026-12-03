@@ -61,6 +61,7 @@ class Client(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     report_recipients: Mapped[str] = mapped_column(Text, default="")  # email separate da virgola
     brand_color: Mapped[str] = mapped_column(String(16), default="#6b4eff")
+    weekly_posts_target: Mapped[int | None] = mapped_column(Integer, nullable=True, default=3)  # obiettivo contenuti/settimana
     # link di collegamento da inviare al cliente
     connect_token: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     connect_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -93,6 +94,8 @@ class IgAccount(Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # disponibilità effettiva delle metriche per questo account (capability probing)
     metric_availability: Mapped[dict] = mapped_column(JSON, default=dict)
+    # pubblico: {"country": {...}, "age": {...}, "gender": {...}, "fetched_at": iso}
+    audience: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     # instagram_login (link al cliente) | facebook_login (Business Manager / System User)
     api_kind: Mapped[str] = mapped_column(String(32), default="instagram_login")

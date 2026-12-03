@@ -749,3 +749,231 @@ def _ped_rules(data: dict, client: Client) -> dict:
                                     for c in data["remake_candidates"][:4]],
         "settimana_tipo": [],
     }
+
+
+# ======================================================================= REPORT CLIENTE (stile slide)
+COUNTRIES_IT = {"IT": "Italia", "CH": "Svizzera", "DE": "Germania", "FR": "Francia", "ES": "Spagna", "US": "Stati Uniti", "GB": "Regno Unito",
+                "IN": "India", "BR": "Brasile", "ID": "Indonesia", "AT": "Austria", "SM": "San Marino", "RO": "Romania", "AL": "Albania",
+                "PL": "Polonia", "NL": "Paesi Bassi", "BE": "Belgio", "PT": "Portogallo", "AR": "Argentina", "MX": "Messico", "TR": "Turchia",
+                "EG": "Egitto", "MA": "Marocco", "NG": "Nigeria", "PK": "Pakistan", "PH": "Filippine", "RU": "Russia", "UA": "Ucraina"}
+
+
+class ClientReportNarrative(BaseModel):
+    titolo_sintesi: str = Field(description="Titolo-messaggio della sintesi, es. '17 mila persone raggiunte in dieci settimane'")
+    sottotitolo_sintesi: str
+    titolo_costanza: str = Field(description="Es. 'In media 3 contenuti a settimana'")
+    testo_costanza: str
+    titolo_formati: str = Field(description="Es. 'I Reel rendono di più per singolo contenuto'")
+    testo_formati: str
+    titolo_confronto: str
+    sottotitolo_confronto: str
+    nota_confronto: str = Field(description="Spiegazione per il cliente del perché dei cambiamenti, senza inventare cause")
+    titolo_top: str
+    sottotitolo_top: str
+    titolo_pubblico: str
+    sottotitolo_pubblico: str
+    ha_funzionato: list[str] = Field(description="3-5 punti nel formato 'Titolo breve: spiegazione con numeri'")
+    dove_crescere: list[str] = Field(description="2-4 punti nel formato 'Titolo breve: spiegazione con numeri'")
+    titolo_proposte: str = Field(description="Es. 'Proposte operative per dicembre'")
+    proposte: list[str] = Field(description="Esattamente 6 proposte nel formato 'Canale · titolo: perché'")
+
+
+def _title(m, limit: int = 42) -> str:
+    """Titolo leggibile: argomento classificato dall'AI/team, altrimenti la prima riga della didascalia accorciata a parola intera."""
+    if m.tags and m.tags.topic and m.tags.source in ("ai", "manual"):
+        t = m.tags.topic.strip()
+        return t[:1].upper() + t[1:]
+    import re
+    cap = re.sub(r"[#@]\S+", "", (m.caption or "").strip().split("\n")[0]).strip(" .-–:")
+    if not cap:
+        return FORMAT_LABELS.get(m.format, m.format)
+    if len(cap) <= limit:
+        return cap
+    cut = cap[:limit].rsplit(" ", 1)[0].rstrip(",;:.")
+    return cut + "…"
+
+
+def _period_label(start: date, end: date) -> str:
+    if start.day == 1 and end == month_bounds(start)[1]:
+        return month_label(start).capitalize()
+    if start.year == end.year:
+        return f"{start.day} {MONTHS_IT[start.month - 1]} – {end.day} {MONTHS_IT[end.month - 1]} {end.year}"
+    return f"{start.day} {MONTHS_IT[start.month - 1]} {start.year} – {end.day} {MONTHS_IT[end.month - 1]} {end.year}"
+
+
+def _sum(vals):
+    v = [x for x in vals if x is not None]
+    return sum(v) if v else None
+
+
+def build_client_report(db: Session, client: Client, start: date, end: date, fetch: bool = True, transport=None) -> Report:
+    days = (end - start).days + 1
+    pend = start - timedelta(days=1)
+    pstart = pend - timedelta(days=days - 1)
+    cur = an.period_summary(db, client, start, end, _period_totals(db, client, start, end, fetch, transport))
+    prev = an.period_summary(db, client, pstart, pend, _period_totals(db, client, pstart, pend, fetch, transport))
+    s_utc, e_utc = local_range_to_utc(start, end)
+    media = an.client_media(db, client, s_utc, e_utc)
+    base = an.build_baseline(an.client_media(db, client, s_utc - timedelta(days=90), e_utc))
+    scores = [an.score_content(m, base) for m in media]
+    reels = [m for m in media if m.format == "REEL"]
+    posts = [m for m in media if m.format in ("CAROUSEL", "IMAGE")]
+
+    def avg(ms, fn):
+        v = [fn(m) for m in ms if fn(m) is not None]
+        return round(sum(v) / len(v)) if v else None
+
+    # settimane (da lunedì)
+    wk0 = start - timedelta(days=start.weekday())
+    weeks = []
+    w = wk0
+    tz = ZoneInfo(get_settings().timezone)
+    while w <= end:
+        ws, we = local_range_to_utc(w, w + timedelta(days=6))
+        weeks.append({"label": f"{w.day}/{w.month}", "posts": sum(1 for m in media if ws <= m.timestamp < we)})
+        w += timedelta(days=7)
+    target = client.weekly_posts_target or 3
+    by_month: dict[str, int] = {}
+    for m in media:
+        lm = m.timestamp.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz)
+        key = MONTHS_IT[lm.month - 1]
+        by_month[key] = by_month.get(key, 0) + 1
+
+    def item(m):
+        return {"media_id": m.id, "title": _title(m), "format": FORMAT_LABELS.get(m.format, m.format),
+                "date": m.timestamp.replace(tzinfo=ZoneInfo("UTC")).astimezone(tz).strftime("%-d/%-m"),
+                "permalink": m.permalink, "reach": m.reach, "views": m.views, "comments": an.m_comments(m),
+                "likes": an.m_likes(m), "thumbnail": m.thumbnail_path}
+
+    top_reach = [item(m) for m in sorted([m for m in media if m.reach], key=lambda m: -m.reach)[:6]]
+    top_comm = [item(m) for m in sorted([m for m in media if an.m_comments(m)], key=lambda m: -(an.m_comments(m) or 0))[:4]]
+
+    # pubblico (primo account con dati)
+    audience = None
+    for acc in an.client_accounts(db, client):
+        if acc.audience:
+            a = acc.audience
+
+            def pct(d, limit=None, names=None):
+                tot = sum(d.values()) or 1
+                items = sorted(d.items(), key=lambda kv: -kv[1])
+                if limit:
+                    items = items[:limit]
+                return [{"label": (names or {}).get(k, k), "code": k, "pct": round(v / tot * 100, 1)} for k, v in items]
+            age_order = ["13-17", "18-24", "25-34", "35-44", "45-54", "55-64", "65+"]
+            age = a.get("age", {})
+            ages = pct(age)
+            ages.sort(key=lambda x: age_order.index(x["code"]) if x["code"] in age_order else 99)
+            audience = {"country": pct(a.get("country", {}), 5, COUNTRIES_IT), "age": ages,
+                        "gender": pct(a.get("gender", {}), names={"F": "Donne", "M": "Uomini", "U": "Non specificato"})}
+            break
+
+    reel_views, post_views = _sum(m.views for m in reels), _sum(m.views for m in posts)
+    data = {
+        "client": client.name, "period_label": _period_label(start, end), "prev_label": _period_label(pstart, pend),
+        "period": {"start": start.isoformat(), "end": end.isoformat(), "days": days, "weeks": round(days / 7, 1)},
+        "platforms": ["Instagram"],
+        "summary": cur, "previous": {k: v for k, v in prev.items() if k != "series"},
+        "deltas": {k: an._r(v, 1) for k, v in an.compare_summaries(cur, prev).items()},
+        "views_content": _sum([reel_views, post_views]), "reel_views": reel_views, "post_views": post_views,
+        "reel_interactions": _sum(an.m_interactions(m) for m in reels), "post_interactions": _sum(an.m_interactions(m) for m in posts),
+        "n_reels": len(reels), "n_carousels": sum(1 for m in media if m.format == "CAROUSEL"), "n_images": sum(1 for m in media if m.format == "IMAGE"),
+        "posts_count": len(media), "avg_per_week": round(len(media) / max(days / 7, 1), 1),
+        "avg_reel_views": avg(reels, lambda m: m.views), "avg_post_views": avg(posts, lambda m: m.views),
+        "avg_reel_inter": avg(reels, an.m_interactions), "avg_post_inter": avg(posts, an.m_interactions),
+        "weeks": weeks, "weekly_target": target, "weeks_ok": sum(1 for x in weeks if x["posts"] >= target), "by_month": by_month,
+        "top_reach": top_reach, "top_comments": top_comm, "audience": audience,
+        "contents": [s.as_dict() for s in scores],
+        "top_contents": [s.as_dict() for s in sorted([s for s in scores if s.composite], key=lambda s: -s.composite)[:5]],
+        "formats": _rankings(scores)["formats"],
+    }
+    is_month = start.day == 1 and end == month_bounds(start)[1]
+    rep = _upsert_report(db, client, "monthly_client", start, end)
+    if rep.status in ("approved", "sent"):
+        return rep
+    rep.title = f"Report social {client.name} · {data['period_label']}"
+    rep.status = "draft"
+    rep.data = data
+    next_label = month_label(end + timedelta(days=1)) if is_month or True else ""
+    narr = _ai_or_none(ClientReportNarrative,
+                       SYSTEM_STRATEGIST + " Ora scrivi per il CLIENTE finale, in stile presentazione: ogni titolo è un messaggio chiaro "
+                       "che riassume il risultato della slide (non un'etichetta), con numeri arrotondati in parole ('17 mila').",
+                       client, data,
+                       f"Scrivi i testi del report per il periodo {data['period_label']} confrontato con {data['prev_label']}. "
+                       "Titoli brevi e concreti, sottotitoli di una o due frasi, linguaggio semplice. 'ha_funzionato' e 'dove_crescere' nel formato "
+                       f"'Titolo: spiegazione con numeri'. 6 proposte operative per {next_label} nel formato 'Instagram · Titolo: perché', "
+                       "specifiche per il cliente e basate sui contenuti migliori. Nessuna causa inventata.")
+    rep.narrative, rep.narrative_source = (narr.model_dump(), "ai") if narr else (_client_report_rules(data, next_label), "rules")
+    db.flush()
+    return rep
+
+
+def _mila(v) -> str:
+    if v is None:
+        return "n/d"
+    if v >= 10_000:
+        return f"{round(v / 1000):.0f} mila"
+    if v >= 1000:
+        return f"{v / 1000:.1f} mila".replace(".", ",").replace(",0 mila", " mila")
+    return _num(v)
+
+
+def _client_report_rules(d: dict, next_label: str) -> dict:
+    s, dl = d["summary"], d["deltas"]
+    weeks_n = len(d["weeks"])
+    reach = s.get("reach")
+    rv, pv = d["avg_reel_views"], d["avg_post_views"]
+    better_reel = rv is not None and pv is not None and rv >= pv
+    diff = round((max(rv, pv) / max(min(rv, pv), 1) - 1) * 100) if rv and pv else None
+    top = d["top_reach"][0] if d["top_reach"] else None
+    good, grow = [], []
+    if d["avg_per_week"] >= d["weekly_target"]:
+        good.append(f"Continuità: media di {str(d['avg_per_week']).replace('.', ',')} contenuti a settimana, circa {_mila(d['views_content'])} visualizzazioni su Reel e post.")
+    else:
+        grow.append(f"Regolarità: {weeks_n - d['weeks_ok']} settimane su {weeks_n} sotto l'obiettivo di {d['weekly_target']} contenuti.")
+    if top:
+        good.append(f"Contenuto più visto: «{top['title']}» ({top['format']}, {_num(top['reach'])} account raggiunti).")
+    for k, label in (("reach", "Persone raggiunte"), ("total_interactions", "Interazioni"), ("profile_views", "Visite al profilo"), ("saves", "Salvataggi")):
+        v = dl.get(k)
+        if v is not None and v > 3:
+            good.append(f"{label}: +{v:.0f}% rispetto a {d['prev_label']}.")
+        elif v is not None and v < -3:
+            grow.append(f"{label}: {v:.0f}% rispetto a {d['prev_label']}, da recuperare con i formati che hanno funzionato meglio.")
+    if d["audience"]:
+        it = next((c for c in d["audience"]["country"] if c["code"] == "IT"), None)
+        if it and it["pct"] < 60:
+            grow.append(f"Pubblico italiano: oggi è il {str(it['pct']).replace('.', ',')}% dei follower, il margine di crescita più importante.")
+    best_fmt = "Reel" if better_reel else "caroselli e post"
+    proposals = []
+    for t in d["top_reach"][:2]:
+        proposals.append(f"Instagram · Nuovo contenuto su «{t['title']}»: il tema più visto del periodo, da riprendere con un angolo nuovo.")
+    proposals += [f"Instagram · Più {best_fmt}: il formato che in media raggiunge più persone per contenuto.",
+                  "Instagram · Carosello di approfondimento: un contenuto da salvare sul tema principale del cliente.",
+                  "Instagram · Invito all'azione chiaro: chiudere i contenuti con una domanda o un invito a scrivere.",
+                  f"Organizzazione · Calendario approvato in anticipo: per garantire {d['weekly_target']} uscite a settimana."]
+    return {
+        "titolo_sintesi": f"{_mila(reach)} persone raggiunte" + (f" in {weeks_n} settimane" if weeks_n > 5 else f" a {d['period_label'].lower()}"),
+        "sottotitolo_sintesi": f"Con {d['posts_count']} contenuti pubblicati, Reel e post hanno raccolto circa {_mila(d['views_content'])} visualizzazioni "
+                               f"e portato {_num(s.get('profile_views'))} visite al profilo.",
+        "titolo_costanza": f"In media {str(d['avg_per_week']).replace('.', ',')} contenuti a settimana",
+        "testo_costanza": (f"L'obiettivo di {d['weekly_target']} a settimana è stato raggiunto in {d['weeks_ok']} settimane su {weeks_n}."),
+        "titolo_formati": ("I Reel rendono di più per singolo contenuto" if better_reel else "Caroselli e post rendono di più per singolo contenuto") if diff is not None else "Visualizzazioni per formato",
+        "testo_formati": (f"In media ogni {'Reel' if better_reel else 'post'} raccoglie circa il {diff}% di visualizzazioni in più." if diff is not None else ""),
+        "titolo_confronto": f"Confronto con {d['prev_label']}",
+        "sottotitolo_confronto": f"Visualizzazioni {_p(dl.get('views'))}, persone raggiunte {_p(dl.get('reach'))}, interazioni {_p(dl.get('total_interactions'))}.",
+        "nota_confronto": "Le variazioni dipendono da quanti contenuti sono stati pubblicati, dai temi scelti e da come Instagram distribuisce i contenuti nel periodo.",
+        "titolo_top": f"Il contenuto più visto ha raggiunto {_mila(top['reach'])} persone" if top else "I contenuti migliori",
+        "sottotitolo_top": (f"«{top['title']}» ({top['format']} del {top['date']}) è il contenuto con più account raggiunti; "
+                            "a destra quelli che hanno generato più conversazione.") if top else "",
+        "titolo_pubblico": "Chi segue il profilo",
+        "sottotitolo_pubblico": "Provenienza, età e genere dei follower secondo Instagram.",
+        "ha_funzionato": good or ["Presenza costante del profilo nel periodo."],
+        "dove_crescere": grow or ["Consolidare i formati migliori aumentando la regolarità delle uscite."],
+        "titolo_proposte": f"Proposte operative per {next_label.split(' ')[0]}",
+        "proposte": proposals[:6],
+    }
+
+
+def build_monthly_client(db: Session, client: Client, month_start: date, fetch: bool = True, transport=None) -> Report:  # noqa: F811
+    start, end = month_bounds(month_start)
+    return build_client_report(db, client, start, end, fetch=fetch, transport=transport)

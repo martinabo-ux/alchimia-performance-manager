@@ -1,78 +1,233 @@
-{% extends "reports/_base.html" %}{% import "reports/_m.html" as m %}
-{% block body %}
-{% set s = d.summary %}{% set p = d.previous %}{% set dl = d.deltas %}{% set ser = s.series %}
-<section class="cover">
-  <div class="sub">Report social · Instagram</div>
-  <h1>{{ d.client }}</h1>
-  <div class="sub">{{ d.month|capitalize }}</div>
-  <div class="agency">A cura di {{ settings.agency_name }}</div>
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ r.title }}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
+{% set s = d.summary or {} %}{% set p = d.previous or {} %}{% set dl = d.deltas or {} %}
+{% set has_aud = d.audience %}{% set total = 8 + (1 if has_aud else 0) %}
+{% set foot = settings.agency_name ~ " · Report social " ~ d.client ~ " · " ~ d.period_label %}
+<style>
+@page { size: 1334px 750px; margin: 0; }
+:root { --ink:#1d1a2e; --ink2:#6b6880; --violet:#6c3cf0; --magenta:#d63ec4; --vl:#c9b8fb; --track:#efeaf9; --line:#ebe6f7; --good:#1f9d63; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: "DM Sans", Inter, Helvetica, Arial, sans-serif; color: var(--ink); background: #e9e6f0; }
+.slide { width: 1334px; height: 750px; position: relative; overflow: hidden; page-break-after: always; break-after: page;
+  background: radial-gradient(circle at 92% 4%, rgba(246,182,214,.55) 0, rgba(246,182,214,0) 22%),
+              radial-gradient(circle at 6% 96%, rgba(201,184,251,.45) 0, rgba(201,184,251,0) 26%),
+              linear-gradient(135deg, #f7f5fd 0%, #fbf8fd 60%, #fdf7f6 100%); padding: 46px 58px 0; }
+.slide.cover { background: linear-gradient(120deg, #f1e9fd 0%, #fde4ef 45%, #ffe7dc 75%, #fff3e3 100%); padding: 0 82px; }
+@media screen { .slide { margin: 0 auto 24px; box-shadow: 0 6px 30px rgba(40,20,90,.12); border-radius: 6px; } body { padding: 24px 0; } }
+.pill { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px;
+  background: #ece6fd; color: var(--violet); border: 1px solid #ddd2fb; }
+.pill.ig { background: linear-gradient(90deg, #f58529, #dd2a7b 55%, #8134af); color: #fff; border: 0; }
+h1 { font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; margin: 18px 0 8px; max-width: 1150px; }
+.sub { font-size: 18px; color: var(--ink2); margin: 0 0 22px; max-width: 1050px; line-height: 1.35; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 22px 24px; }
+.card h4 { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
+.grid { display: grid; gap: 20px; }
+.g3 { grid-template-columns: 1fr 1fr 1fr; } .g2 { grid-template-columns: 1fr 1fr; } .g-wide { grid-template-columns: 1.15fr .85fr; }
+.kpi .l { font-size: 15px; color: var(--ink2); } .kpi .v { font-size: 50px; font-weight: 800; letter-spacing: -.02em; margin: 10px 0 6px; line-height: 1; }
+.kpi .n { font-size: 13.5px; color: var(--ink2); }
+.tag { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #efeaf9; color: #4d4866; margin-top: 4px; }
+.tag.up { background: #def5ea; color: var(--good); } .tag.down { background: #f6e8f3; color: #a3337f; }
+.foot { position: absolute; left: 58px; right: 58px; bottom: 26px; display: flex; justify-content: space-between; font-size: 12.5px; color: #8e8aa3; }
+.big { font-size: 74px; font-weight: 800; color: var(--violet); line-height: 1; letter-spacing: -.02em; }
+ul.b { padding-left: 20px; margin: 10px 0; font-size: 17px; line-height: 1.55; } ul.b li { margin-bottom: 4px; }
+.hrow { display: grid; grid-template-columns: minmax(0,1fr) 240px 64px; align-items: center; gap: 14px; height: 46px; font-size: 14.5px; }
+.hrow a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.track { height: 24px; border-radius: 12px; background: var(--track); overflow: hidden; } .fill { height: 24px; border-radius: 12px; background: var(--violet); }
+.hrow .v { font-weight: 700; font-size: 16px; }
+.legend { font-size: 13.5px; color: var(--ink2); display: flex; gap: 18px; justify-content: center; margin-top: 12px; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.note { background: #fff5fa; border: 1px solid #f5d3e6; border-radius: 14px; padding: 14px 16px; font-size: 14.5px; line-height: 1.45; }
+.mini-row { display: grid; grid-template-columns: 100px minmax(0,1fr) 64px; align-items: center; gap: 10px; height: 38px; font-size: 15px; }
+.mini-row .track { height: 20px; } .mini-row .fill { height: 20px; }
+.prop { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.prop .card { display: grid; grid-template-columns: 38px 1fr; gap: 14px; padding: 16px 20px; align-items: start; }
+.num { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #8b5cf6, #d63ec4); color: #fff; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.prop b { display: block; font-size: 17px; margin-bottom: 3px; } .prop span { font-size: 14.5px; color: var(--ink2); line-height: 1.35; }
+.eval .card { min-height: 330px; } .eval li { font-size: 16.5px; line-height: 1.5; margin-bottom: 8px; }
+.eval .good { border-color: #cdeedd; } .eval .grow { border-color: #f5cfe2; }
+.agency-note { font-size: 15px; background: #fff; border-left: 4px solid var(--violet); border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; }
+</style></head>
+<body>
+
+<section class="slide cover">
+  <div style="display:flex; align-items:center; justify-content:space-between; height:750px;">
+    <div style="max-width:640px">
+      <div style="font-size:15px; font-weight:700; letter-spacing:.12em; color:var(--violet); text-transform:uppercase">{{ settings.agency_name }}</div>
+      <div style="font-size:88px; font-weight:800; letter-spacing:-.02em; line-height:1; margin:26px 0 22px">Report social</div>
+      <div style="font-size:38px; font-weight:500">{{ d.client }}</div>
+      <div style="font-size:21px; color:var(--ink2); margin:18px 0 26px">{{ d.period_label }}</div>
+      {% for pl in d.platforms or ['Instagram'] %}<span class="pill ig" style="font-size:17px; letter-spacing:0; text-transform:none; padding:9px 18px">{{ pl }}</span> {% endfor %}
+    </div>
+    <div class="card" style="width:376px; text-align:center; padding:30px 30px 26px; background:#fffaf9">
+      {{ charts.donut([("Reel", d.reel_views, charts.MAGENTA), ("Post e caroselli", d.post_views, charts.VIOLET)], center=(d.views_content|num), size=230)|svg }}
+      <div style="font-size:16px; color:var(--ink2); margin-top:14px; text-align:left">visualizzazioni di Reel e post su Instagram</div>
+    </div>
+  </div>
 </section>
 
-{% if r.agency_notes %}<div class="note">{{ r.agency_notes }}</div>{% endif %}
-<h2>1 · Il mese in sintesi</h2>
-<p>{{ n.sintesi }}</p>
-<div class="kpis">
-  {{ m.kpi('Visualizzazioni', s.views|num, dl.views, 'vs ' ~ d.prev_month) }}
-  {{ m.kpi('Persone raggiunte', s.reach|num, dl.reach) }}
-  {{ m.kpi('Interazioni', s.total_interactions|num, dl.total_interactions) }}
-  {{ m.kpi('Nuovi follower', s.new_followers|num, dl.new_followers) }}
-  {{ m.kpi('Visite al profilo', s.profile_views|num, dl.profile_views) }}
-  {{ m.kpi('Contenuti pubblicati', d.posts_count, none, 'mese prec.: ' ~ d.prev_posts_count) }}
-</div>
+<section class="slide">
+  <span class="pill">Sintesi</span>
+  <h1>{{ n.titolo_sintesi }}</h1>
+  <p class="sub">{{ n.sottotitolo_sintesi }}</p>
+  {% if r.agency_notes %}<div class="agency-note">{{ r.agency_notes }}</div>{% endif %}
+  <div class="grid g3">
+    <div class="card kpi"><div class="l">Visualizzazioni Reel e post</div><div class="v">{{ d.views_content|num }}</div>
+      <div class="n">Reel {{ d.reel_views|num }} · post {{ d.post_views|num }}</div></div>
+    <div class="card kpi"><div class="l">Account raggiunti</div><div class="v">{{ s.reach|num }}</div>
+      <div class="n">persone diverse raggiunte dal profilo{% if not s.reach_is_deduplicated %} (somma giornaliera){% endif %}</div></div>
+    <div class="card kpi"><div class="l">Interazioni su Reel e post</div><div class="v">{{ ((d.reel_interactions or 0) + (d.post_interactions or 0))|num }}</div>
+      <div class="n">Reel {{ d.reel_interactions|num }} · post {{ d.post_interactions|num }}</div></div>
+    <div class="card kpi"><div class="l">Visite al profilo</div><div class="v">{{ s.profile_views|num }}</div>
+      <div class="n">{% if s.profile_links_taps %}{{ s.profile_links_taps|num }} clic sul link in bio{% endif %}</div></div>
+    <div class="card kpi"><div class="l">Contenuti pubblicati</div><div class="v">{{ d.posts_count }}</div>
+      <div class="n">in media {{ d.avg_per_week|dec(1) }} a settimana</div></div>
+    <div class="card kpi"><div class="l">Follower alla fine del periodo</div><div class="v">{{ s.followers_end|num }}</div>
+      {% if s.net_followers is not none %}<span class="tag {{ 'up' if s.net_followers >= 0 else 'down' }}">saldo {{ '+' if s.net_followers >= 0 else '' }}{{ s.net_followers|num }}</span>{% endif %}</div>
+  </div>
+  <div class="foot"><span>{{ foot }}</span><span>2/{{ total }}</span></div>
+</section>
 
-<h2>2 · Crescita dell'account</h2>
-<p>{{ n.crescita_account }}</p>
-{{ charts.line_chart(ser.days, [('Follower', ser.followers_total)], title='Follower totali nel mese', zero_base=false)|svg }}
+<section class="slide">
+  <span class="pill ig">Instagram · costanza di pubblicazione</span>
+  <h1>{{ n.titolo_costanza }}</h1>
+  <p class="sub">{{ n.testo_costanza }}</p>
+  <div class="grid" style="grid-template-columns: 1.15fr .85fr; align-items:start">
+    <div class="card"><h4>Contenuti pubblicati per settimana (settimane da lunedì)</h4>
+      {{ charts.week_bars(d.weeks|map(attribute='label')|list, d.weeks|map(attribute='posts')|list, target=d.weekly_target)|svg }}
+      <div class="legend"><span><i class="dot" style="background:var(--violet)"></i>Obiettivo raggiunto</span>
+        <span><i class="dot" style="background:var(--vl)"></i>Sotto obiettivo</span>
+        <span><i class="dot" style="background:var(--magenta); height:3px; width:22px"></i>Obiettivo: {{ d.weekly_target }} a settimana</span></div></div>
+    <div style="padding-top:6px">
+      <div class="big">{{ d.avg_per_week|dec(1) }}</div>
+      <div style="font-size:18px; color:var(--ink2); margin-top:8px">contenuti a settimana in media ({{ d.posts_count }} in {{ d.weeks|length }} settimane)</div>
+      <ul class="b">
+        <li><b>{{ d.weeks_ok }} settimane su {{ d.weeks|length }}</b> a quota {{ d.weekly_target }} o più</li>
+        <li><b>{{ d.n_carousels }}</b> caroselli · <b>{{ d.n_reels }}</b> Reel · <b>{{ d.n_images }}</b> post</li>
+        {% if d.by_month|length > 1 %}<li>{% for mth, c in d.by_month.items() %}<b>{{ c }}</b> a {{ mth }}{{ ' · ' if not loop.last }}{% endfor %}</li>{% endif %}
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>{{ foot }}</span><span>3/{{ total }}</span></div>
+</section>
 
-<h2>3 · Visualizzazioni</h2>
-<p>{{ n.visualizzazioni }}</p>
-{{ charts.line_chart(ser.days, [('Visualizzazioni', ser.views)], title='Visualizzazioni al giorno')|svg }}
+<section class="slide">
+  <span class="pill ig">Instagram · Reel e post</span>
+  <h1>{{ n.titolo_formati }}</h1>
+  <p class="sub">{{ n.testo_formati }}</p>
+  <div class="grid g2" style="align-items:start">
+    <div class="card" style="text-align:center"><h4 style="text-align:left">Visualizzazioni per formato</h4>
+      {{ charts.donut([("Reel", d.reel_views, charts.MAGENTA), ("Post e caroselli", d.post_views, charts.VIOLET)], center=(d.views_content|num), size=250)|svg }}
+      <div class="legend"><span><i class="dot" style="background:var(--magenta)"></i>Reel {{ d.reel_views|num }}</span>
+        <span><i class="dot" style="background:var(--violet)"></i>Post e caroselli {{ d.post_views|num }}</span></div></div>
+    <div class="card"><h4>Media per contenuto</h4>
+      {% set mv = [d.avg_reel_views or 0, d.avg_post_views or 0, 1]|max %}{% set mi = [d.avg_reel_inter or 0, d.avg_post_inter or 0, 1]|max %}
+      {% for lbl, v, m, col in [("Reel · visualizzazioni", d.avg_reel_views, mv, "var(--magenta)"), ("Post · visualizzazioni", d.avg_post_views, mv, "var(--violet)"),
+                                ("Reel · interazioni", d.avg_reel_inter, mi, "var(--magenta)"), ("Post · interazioni", d.avg_post_inter, mi, "var(--violet)")] %}
+        <div class="hrow" style="grid-template-columns: 180px minmax(0,1fr) 70px; {{ 'margin-top:18px' if loop.index == 3 }}"><span>{{ lbl }}</span>
+          <div class="track"><div class="fill" style="width:{{ ((v or 0) / m * 100)|round(1) }}%; background:{{ col }}"></div></div><span class="v">{{ v|num }}</span></div>
+      {% endfor %}
+      <p style="font-size:14.5px; color:var(--ink2); margin:18px 0 0">{{ d.n_reels }} Reel e {{ d.n_carousels + d.n_images }} post/caroselli nel periodo.</p></div>
+  </div>
+  <div class="foot"><span>{{ foot }}</span><span>4/{{ total }}</span></div>
+</section>
 
-<h2>4 · Copertura</h2>
-<p>{{ n.copertura }}</p>
-{{ charts.line_chart(ser.days, [('Persone raggiunte', ser.reach)], title='Persone raggiunte al giorno')|svg }}
+<section class="slide">
+  <span class="pill ig">Instagram · confronto con il periodo precedente</span>
+  <h1>{{ n.titolo_confronto }}</h1>
+  <p class="sub">{{ n.sottotitolo_confronto }}</p>
+  <div class="grid" style="grid-template-columns: 1.15fr .85fr; align-items:start">
+    <div class="card"><h4>Interazioni (barre in scala per singola voce)</h4>
+      <div class="legend" style="justify-content:flex-end; margin:0 0 6px"><span><i class="dot" style="background:var(--vl)"></i>{{ d.prev_label }}</span>
+        <span><i class="dot" style="background:var(--violet)"></i>{{ d.period_label }}</span></div>
+      {{ charts.grouped_bars(["Mi piace", "Commenti", "Condivisioni", "Salvataggi"], [p.likes, p.comments, p.shares, p.saves], [s.likes, s.comments, s.shares, s.saves])|svg }}</div>
+    <div>
+      <div class="card" style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
+        <div class="kpi"><div class="l">Visualizzazioni · prima</div><div class="v" style="font-size:38px">{{ p.views|num }}</div></div>
+        <div class="kpi"><div class="l">Visualizzazioni · ora</div><div class="v" style="font-size:38px">{{ s.views|num }}</div>
+          {% if dl.views is not none %}<span class="tag {{ 'up' if dl.views >= 0 else 'down' }}">{{ dl.views|pct }}</span>{% endif %}</div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0">
+        <div class="card kpi" style="padding:14px 18px"><div class="l">Persone raggiunte</div><div class="v" style="font-size:28px; margin:6px 0">{{ s.reach|num }}</div>
+          {% if dl.reach is not none %}<span class="tag {{ 'up' if dl.reach >= 0 else 'down' }}">{{ dl.reach|pct }}</span>{% endif %}</div>
+        <div class="card kpi" style="padding:14px 18px"><div class="l">Visite al profilo</div><div class="v" style="font-size:28px; margin:6px 0">{{ s.profile_views|num }}</div>
+          {% if dl.profile_views is not none %}<span class="tag {{ 'up' if dl.profile_views >= 0 else 'down' }}">{{ dl.profile_views|pct }}</span>{% endif %}</div>
+      </div>
+      <div class="note">{{ n.nota_confronto }}</div>
+    </div>
+  </div>
+  <div class="foot"><span>{{ foot }}</span><span>5/{{ total }}</span></div>
+</section>
 
-<h2>5 · Interazioni</h2>
-<p>{{ n.interazioni }}</p>
-<div class="kpis">{{ m.kpi('Mi piace', s.likes|num, dl.likes) }}{{ m.kpi('Commenti', s.comments|num, dl.comments) }}{{ m.kpi('Salvataggi', s.saves|num, dl.saves) }}{{ m.kpi('Condivisioni', s.shares|num, dl.shares) }}</div>
-<p class="small muted">Salvataggi e condivisioni indicano contenuti percepiti come utili o da consigliare: sono tra i segnali di qualità più forti.</p>
+<section class="slide">
+  <span class="pill ig">Instagram · contenuti migliori</span>
+  <h1>{{ n.titolo_top }}</h1>
+  <p class="sub">{{ n.sottotitolo_top }}</p>
+  <div class="grid" style="grid-template-columns: 1.6fr 1fr; align-items:start">
+    <div class="card"><h4>Account raggiunti per contenuto <span style="font-weight:400; color:var(--ink2); font-size:13px">· clicca sul titolo per aprire il post</span></h4>
+      {% set mx = (d.top_reach|map(attribute='reach')|max) if d.top_reach else 1 %}
+      {% for t in d.top_reach %}<div class="hrow">
+        <a href="{{ t.permalink }}">{{ t.title }} · {{ t.format }} {{ t.date }} ↗</a>
+        <div class="track"><div class="fill" style="width:{{ (t.reach / mx * 100)|round(1) }}%; background:{{ 'var(--violet)' if loop.index <= 2 else '#a888f7' }}"></div></div>
+        <span class="v">{{ t.reach|num }}</span></div>{% else %}<p class="sub">Nessun contenuto con dati nel periodo.</p>{% endfor %}</div>
+    <div style="padding-top:6px"><h4 style="font-size:17px; margin:0 0 10px">I più commentati</h4>
+      <ol style="padding-left:22px; margin:0">{% for t in d.top_comments %}<li style="margin-bottom:14px; font-size:17px">
+        <a href="{{ t.permalink }}" style="color:var(--ink); font-weight:700">{{ t.title }} ↗</a>
+        <div style="font-size:14px; color:var(--ink2)">{{ t.format }} {{ t.date }} · {{ t.comments }} commenti</div></li>{% endfor %}</ol></div>
+  </div>
+  <div class="foot"><span>{{ foot }}</span><span>6/{{ total }}</span></div>
+</section>
 
-<h2>6 · Follower</h2>
-<p>{{ n.follower }}</p>
-{{ charts.line_chart(ser.days, [('Nuovi follower', ser.new_followers)], title='Nuovi follower al giorno')|svg }}
+{% if has_aud %}{% set aud = d.audience %}
+<section class="slide">
+  <span class="pill ig">Instagram · pubblico</span>
+  <h1>{{ n.titolo_pubblico }}</h1>
+  <p class="sub">{{ n.sottotitolo_pubblico }}</p>
+  <div class="grid g3" style="align-items:start">
+    <div class="card"><h4>Paesi</h4>
+      {% for c in aud.country %}<div class="mini-row"><span>{{ c.label }}</span><div class="track"><div class="fill" style="width:{{ c.pct }}%; background:{{ 'var(--violet)' if c.code == 'IT' else '#c9c6d3' }}"></div></div><b>{{ c.pct|dec(1, '%') }}</b></div>{% endfor %}</div>
+    <div class="card"><h4>Età</h4>
+      {% set ma = (aud.age|map(attribute='pct')|max) if aud.age else 1 %}
+      {% for c in aud.age %}<div class="mini-row"><span>{{ c.label }}</span><div class="track"><div class="fill" style="width:{{ (c.pct / ma * 100)|round(1) }}%"></div></div><b>{{ c.pct|dec(1, '%') }}</b></div>{% endfor %}</div>
+    <div class="card" style="text-align:center"><h4 style="text-align:left">Genere</h4>
+      {% set gcol = {'Donne': charts.MAGENTA, 'Uomini': '#a888f7', 'Non specificato': '#d9d5e6'} %}
+      {% set segs = [] %}{% for g in aud.gender %}{% set _ = segs.append((g.label, g.pct, gcol.get(g.label, '#d9d5e6'))) %}{% endfor %}
+      {{ charts.donut(segs, size=170, stroke=30)|svg }}
+      <div class="legend">{% for g in aud.gender %}<span><i class="dot" style="background:{{ gcol.get(g.label, '#d9d5e6') }}"></i>{{ g.label }} {{ g.pct|dec(1, '%') }}</span>{% endfor %}</div></div>
+  </div>
+  <div class="foot"><span>{{ foot }}</span><span>7/{{ total }}</span></div>
+</section>
+{% endif %}
 
-<h2>7 · Visite al profilo</h2>
-<p>{{ n.visite_profilo }}</p>
+<section class="slide eval">
+  <span class="pill">Valutazione</span>
+  <h1>Cosa ha funzionato e dove crescere</h1>
+  <div class="grid g-wide" style="margin-top:22px">
+    <div class="card good"><h4>Ha funzionato</h4><ul style="padding-left:20px; margin:0">
+      {% for it in n.ha_funzionato or [] %}{% set parts = it.split(':', 1) %}<li>{% if parts|length == 2 %}<b>{{ parts[0] }}</b>:{{ parts[1] }}{% else %}{{ it }}{% endif %}</li>{% endfor %}</ul></div>
+    <div class="card grow"><h4>Dove crescere</h4><ul style="padding-left:20px; margin:0">
+      {% for it in n.dove_crescere or [] %}{% set parts = it.split(':', 1) %}<li>{% if parts|length == 2 %}<b>{{ parts[0] }}</b>:{{ parts[1] }}{% else %}{{ it }}{% endif %}</li>{% endfor %}</ul></div>
+  </div>
+  <div class="foot"><span>{{ foot }}</span><span>{{ total - 1 }}/{{ total }}</span></div>
+</section>
 
-<h2 class="pb">8 · I contenuti del mese</h2>
-<p>{{ n.analisi_contenuti }}</p>
-<table><tr><th></th><th>Data</th><th>Tipo</th><th class="n">Visualizz.</th><th class="n">Persone raggiunte</th><th class="n">Interazioni</th><th class="n">Salvataggi</th><th class="n">Condivisioni</th></tr>
-{% for x in d.contents %}<tr><td>{{ m.thumb(x, thumb_base) }}</td><td>{{ x.date[:10] }}</td><td>{{ x.format_label }}</td><td class="n">{{ x.views|num }}</td><td class="n">{{ x.reach|num }}</td>
-<td class="n">{{ x.interactions|num }}</td><td class="n">{{ x.saved|num }}</td><td class="n">{{ x.shares|num }}</td></tr>{% endfor %}</table>
+<section class="slide">
+  <span class="pill">Prossimi passi</span>
+  <h1>{{ n.titolo_proposte }}</h1>
+  <div class="prop" style="margin-top:22px">
+    {% for it in n.proposte or [] %}{% set parts = it.split(':', 1) %}
+    <div class="card"><div class="num">{{ loop.index }}</div><div><b>{{ parts[0] }}</b>{% if parts|length == 2 %}<span>{{ parts[1]|trim }}</span>{% endif %}</div></div>{% endfor %}
+  </div>
+  <p style="font-size:12.5px; color:#8e8aa3; margin-top:16px">Fonti: API ufficiali Meta (Instagram), periodo {{ d.period_label }} confrontato con {{ d.prev_label }}.
+    Account raggiunti = persone diverse; interazioni = mi piace, commenti, salvataggi e condivisioni.</p>
+  <div class="foot"><span>{{ foot }}</span><span>{{ total }}/{{ total }}</span></div>
+</section>
 
-<h2>9 · I contenuti migliori</h2>
-<p>{{ n.top_contenuti }}</p>
-<div class="cards">{% for x in d.top_contents[:3] %}<div class="ccard">{{ m.thumb(x, thumb_base, '') }}<div class="small"><strong>{{ x.format_label }}</strong> · {{ x.date[:10] }}</div>
-<div class="small">{{ x.reach|num }} persone raggiunte · {{ x.interactions|num }} interazioni</div><div class="small muted">{{ x.caption_excerpt[:80] }}</div></div>{% endfor %}</div>
-
-<h2>10 · I formati che funzionano meglio</h2>
-<p>{{ n.format_migliori }}</p>
-{{ charts.bar_chart(d.format_chart_items, title='Persone raggiunte per contenuto, valore tipico per formato')|svg }}
-
-<h2>11 · Confronto con {{ d.prev_month }}</h2>
-<p>{{ n.confronto_mese_precedente }}</p>
-{{ charts.compare_bars([('Visualizz.', s.views, p.views), ('Persone raggiunte', s.reach, p.reach), ('Interazioni', s.total_interactions, p.total_interactions),
-   ('Visite profilo', s.profile_views, p.profile_views), ('Nuovi follower', s.new_followers, p.new_followers)], cur_label=d.month, prev_label=d.prev_month, title='Mese a confronto')|svg }}
-
-<h2>12 · Risultati raggiunti</h2>{{ m.list(n.risultati_raggiunti) }}
-<h2>13 · Opportunità di miglioramento</h2>{{ m.list(n.opportunita_miglioramento) }}
-<h2>14 · Suggerimenti per il mese successivo</h2>{{ m.list(n.suggerimenti_mese_successivo) }}
-<h2>15 · Come leggere i numeri</h2>
-<table class="small">
-<tr><td><strong>Visualizzazioni</strong></td><td>Quante volte i contenuti sono stati visti (la stessa persona può contare più volte).</td></tr>
-<tr><td><strong>Persone raggiunte (copertura)</strong></td><td>Quante persone diverse hanno visto almeno un contenuto.</td></tr>
-<tr><td><strong>Interazioni</strong></td><td>Mi piace, commenti, salvataggi e condivisioni.</td></tr>
-<tr><td><strong>Engagement rate</strong></td><td>Interazioni diviso persone raggiunte: quanto il pubblico raggiunto partecipa ({{ s.er_reach|dec(2, '%') }} questo mese).</td></tr>
-<tr><td><strong>Visite al profilo</strong></td><td>Persone che, dopo un contenuto, sono andate a vedere il profilo: un segnale di interesse verso il brand.</td></tr>
-</table>
-{% endblock %}
+{% if not for_pdf %}<script>
+(function(){function fit(){var z=Math.min(1,(window.innerWidth-24)/1334);document.body.style.zoom=z;}fit();window.addEventListener('resize',fit);})();
+</script>{% endif %}
+</body></html>
