@@ -206,9 +206,14 @@ ul.b { padding-left: 20px; margin: 10px 0; font-size: 17px; line-height: 1.55; }
 {% if has_camp %}
 <section class="slide">
   <span class="pill" style="background:#1877f2; color:#fff; border:0">Meta Ads · campagne</span>
-  <h1>{{ (d.campaigns or {}).get('title') or 'Campagne pubblicitarie' }}</h1>
-  <p class="sub">{{ (d.campaigns or {}).get('subtitle') or 'Sezione in preparazione: risultati delle campagne del periodo (investimento, persone raggiunte, risultati e costo per risultato).' }}</p>
-  {% if d.campaigns and d.campaigns.kpis %}<div class="grid g3">{% for k in d.campaigns.kpis %}<div class="card kpi"><div class="l">{{ k.label }}</div><div class="v">{{ k.value }}</div><div class="n">{{ k.note }}</div></div>{% endfor %}</div>
+  <h1>{{ n.campagne_titolo or (d.campaigns or {}).get('title') or 'Campagne pubblicitarie' }}</h1>
+  <p class="sub">{{ n.campagne_sottotitolo or (d.campaigns or {}).get('subtitle') or 'Sezione in preparazione: risultati delle campagne del periodo (investimento, persone raggiunte, risultati e costo per risultato).' }}</p>
+  {% if n.campagne_investimento or n.campagne_persone_raggiunte or n.campagne_risultati %}
+  <div class="grid g3">{% for l, v in [('Investimento', n.campagne_investimento), ('Persone raggiunte', n.campagne_persone_raggiunte), ('Risultati', n.campagne_risultati)] %}
+    {% set parts = (v or '').split('·', 1) %}
+    <div class="card kpi"><div class="l">{{ l }}</div><div class="v">{{ parts[0]|trim or '—' }}</div><div class="n">{{ parts[1]|trim if parts|length > 1 }}</div></div>{% endfor %}</div>
+  {% if n.campagne_commento %}<div class="note" style="margin-top:18px; max-width:1100px">{{ n.campagne_commento }}</div>{% endif %}
+  {% elif d.campaigns and d.campaigns.kpis %}<div class="grid g3">{% for k in d.campaigns.kpis %}<div class="card kpi"><div class="l">{{ k.label }}</div><div class="v">{{ k.value }}</div><div class="n">{{ k.note }}</div></div>{% endfor %}</div>
   {% else %}<div class="grid g3">{% for l in ['Investimento', 'Persone raggiunte', 'Risultati e costo per risultato'] %}
     <div class="card kpi" style="border-style:dashed"><div class="l">{{ l }}</div><div class="v" style="color:#c9c6d3">—</div><div class="n">da completare</div></div>{% endfor %}</div>{% endif %}
   <div class="foot"><span>{{ foot }}</span><span>{{ total - 2 }}/{{ total }}</span></div>

@@ -306,3 +306,15 @@ def test_clients_tab(web, demo_client):
     assert "Cliente Test" in web.get("/clients?q=cliente").text
     assert "Nessun cliente" in web.get("/clients?q=zzz").text
     assert "Cambia cliente" in web.get(f"/clients/{demo_client.id}").text
+
+
+def test_campaigns_slide_editable(web, db, demo_client):
+    r = web.post(f"/clients/{demo_client.id}/reports/generate", data={"csrf": web.csrf, "kind": "monthly_client",
+                 "period": _prev_month().isoformat(), "include_campaigns": "on"}, follow_redirects=False)
+    rid = int(r.headers["location"].rsplit("/", 1)[1])
+    html = web.get(f"/reports/{rid}/html").text
+    assert "Campagne pubblicitarie" in html and "da completare" in html
+    web.post(f"/reports/{rid}/notes", data={"csrf": web.csrf, "narr__campagne_investimento": "1.250 € · 2 campagne",
+                                            "narr__campagne_risultati": "84 contatti · 14,9 € a contatto"})
+    html = web.get(f"/reports/{rid}/html").text
+    assert "1.250 €" in html and "14,9 € a contatto" in html

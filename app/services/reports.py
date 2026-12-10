@@ -806,7 +806,8 @@ def _sum(vals):
     return sum(v) if v else None
 
 
-def build_client_report(db: Session, client: Client, start: date, end: date, fetch: bool = True, transport=None) -> Report:
+def build_client_report(db: Session, client: Client, start: date, end: date, fetch: bool = True, transport=None,
+                        include_campaigns: bool = False) -> Report:
     days = (end - start).days + 1
     pend = start - timedelta(days=1)
     pstart = pend - timedelta(days=days - 1)
@@ -904,6 +905,14 @@ def build_client_report(db: Session, client: Client, start: date, end: date, fet
                        f"'Titolo: spiegazione con numeri'. 6 proposte operative per {next_label} nel formato 'Instagram · Titolo: perché', "
                        "specifiche per il cliente e basate sui contenuti migliori. Nessuna causa inventata.")
     rep.narrative, rep.narrative_source = (narr.model_dump(), "ai") if narr else (_client_report_rules(data, next_label), "rules")
+    if include_campaigns:
+        data["campaigns_placeholder"] = True
+        rep.data = dict(data)
+        # campi testuali modificabili dal team prima dell'approvazione ("Modifica i testi")
+        rep.narrative = {**rep.narrative, "campagne_titolo": "Campagne pubblicitarie",
+                         "campagne_sottotitolo": "Risultati delle campagne Meta Ads del periodo.",
+                         "campagne_investimento": "", "campagne_persone_raggiunte": "", "campagne_risultati": "",
+                         "campagne_commento": ""}
     db.flush()
     return rep
 
@@ -974,6 +983,7 @@ def _client_report_rules(d: dict, next_label: str) -> dict:
     }
 
 
-def build_monthly_client(db: Session, client: Client, month_start: date, fetch: bool = True, transport=None) -> Report:  # noqa: F811
+def build_monthly_client(db: Session, client: Client, month_start: date, fetch: bool = True, transport=None,  # noqa: F811
+                         include_campaigns: bool = False) -> Report:
     start, end = month_bounds(month_start)
-    return build_client_report(db, client, start, end, fetch=fetch, transport=transport)
+    return build_client_report(db, client, start, end, fetch=fetch, transport=transport, include_campaigns=include_campaigns)

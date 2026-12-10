@@ -116,6 +116,7 @@
         <option value="monthly_internal">Analisi strategica mensile</option><option value="ped">Raccomandazioni PED</option></select>
       <label style="margin:0">dal</label><input type="date" name="period" value="{{ month_default.isoformat() }}" style="width:auto">
       <label style="margin:0">al</label><input type="date" name="period_end" value="" style="width:auto" title="Facoltativo: lascia vuoto per il mese intero (report cliente) o la settimana">
+      <label style="margin:0; display:flex; gap:6px; align-items:center; font-weight:600"><input type="checkbox" name="include_campaigns"> slide Campagne</label>
       <button class="btn primary">Genera</button>
     </form>
     <p class="small muted" style="margin-top:-6px">Report cliente: con solo "dal" usa il mese intero; con "dal" e "al" un periodo personalizzato (es. 18/09 → 30/11).</p>

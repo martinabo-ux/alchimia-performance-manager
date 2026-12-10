@@ -330,8 +330,10 @@ def account_delete(client_id: int, account_id: int, request: Request, user: User
 
 @app.post("/clients/{client_id}/reports/generate", dependencies=[Depends(verify_csrf)])
 def client_generate_report(client_id: int, request: Request, kind: str = Form(...), period: str = Form(...),
-                           period_end: str = Form(""), user: User = Depends(current_user), db: Session = Depends(get_session)):
+                           period_end: str = Form(""), include_campaigns: str = Form(""),
+                           user: User = Depends(current_user), db: Session = Depends(get_session)):
     c = db.get(Client, client_id) or _404()
+    camp = include_campaigns == "on"
     try:
         d = date.fromisoformat(period if len(period) > 7 else period + "-01")
     except ValueError:
@@ -348,7 +350,8 @@ def client_generate_report(client_id: int, request: Request, kind: str = Form(..
         flash(request, "La data di fine deve essere successiva alla data di inizio", "error")
         return RedirectResponse(f"/clients/{c.id}", status_code=303)
     builders = {"weekly": lambda: reports.build_weekly(db, c, d - timedelta(days=d.weekday())),
-                "monthly_client": (lambda: reports.build_client_report(db, c, d, d_end)) if d_end else (lambda: reports.build_monthly_client(db, c, d)),
+                "monthly_client": (lambda: reports.build_client_report(db, c, d, d_end, include_campaigns=camp)) if d_end
+                else (lambda: reports.build_monthly_client(db, c, d, include_campaigns=camp)),
                 "monthly_internal": lambda: reports.build_monthly_internal(db, c, d),
                 "ped": lambda: reports.build_ped(db, c, d)}
     if kind not in builders:
@@ -507,7 +510,8 @@ def report_regenerate(report_id: int, request: Request, user: User = Depends(cur
     elif rep.kind == "weekly":
         new = reports.build_weekly(db, c, rep.period_start)
     elif rep.kind == "monthly_client":
-        new = reports.build_client_report(db, c, rep.period_start, rep.period_end)
+        new = reports.build_client_report(db, c, rep.period_start, rep.period_end,
+                                          include_campaigns=bool((rep.data or {}).get("campaigns_placeholder")))
     elif rep.kind == "monthly_internal":
         new = reports.build_monthly_internal(db, c, rep.period_start)
     else:
