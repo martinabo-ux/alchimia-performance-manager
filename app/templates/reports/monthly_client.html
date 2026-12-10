@@ -61,7 +61,7 @@ ul.b { padding-left: 20px; margin: 10px 0; font-size: 17px; line-height: 1.55; }
       <div style="font-size:88px; font-weight:800; letter-spacing:-.02em; line-height:1; margin:26px 0 22px">Report social</div>
       <div style="font-size:38px; font-weight:500">{{ d.client }}</div>
       <div style="font-size:21px; color:var(--ink2); margin:18px 0 26px">{{ d.period_label }}</div>
-      {% for pl in d.platforms or ['Instagram'] %}<span class="pill ig" style="font-size:17px; letter-spacing:0; text-transform:none; padding:9px 18px">{{ pl }}</span> {% endfor %}
+      {% for pl in d.platforms or ['Instagram'] %}<span class="pill ig" style="font-size:17px; letter-spacing:0; text-transform:none; padding:9px 18px;{{ ' background:#1877f2;' if pl in ('Meta Ads', 'Facebook') else (' background:#111;' if pl == 'TikTok' else '') }}">{{ pl }}</span> {% endfor %}
     </div>
     <div class="card" style="width:376px; text-align:center; padding:30px 30px 26px; background:#fffaf9">
       {{ charts.donut([("Reel", d.reel_views, charts.MAGENTA), ("Post e caroselli", d.post_views, charts.VIOLET)], center=(d.views_content|num), size=230)|svg }}
@@ -214,6 +214,9 @@ ul.b { padding-left: 20px; margin: 10px 0; font-size: 17px; line-height: 1.55; }
     <div class="card kpi"><div class="l">{{ l }}</div><div class="v">{{ parts[0]|trim or '—' }}</div><div class="n">{{ parts[1]|trim if parts|length > 1 }}</div></div>{% endfor %}</div>
   {% if n.campagne_commento %}<div class="note" style="margin-top:18px; max-width:1100px">{{ n.campagne_commento }}</div>{% endif %}
   {% elif d.campaigns and d.campaigns.kpis %}<div class="grid g3">{% for k in d.campaigns.kpis %}<div class="card kpi"><div class="l">{{ k.label }}</div><div class="v">{{ k.value }}</div><div class="n">{{ k.note }}</div></div>{% endfor %}</div>
+  {% if d.campaigns.steps %}<h4 style="font-size:17px; margin:24px 0 12px">{{ d.campaigns.steps_title or 'Prossimi passi' }}</h4>
+  <div class="prop">{% for it in d.campaigns.steps %}{% set parts = it.split(':', 1) %}
+    <div class="card" style="padding:14px 18px"><div class="num">{{ loop.index }}</div><div><b>{{ parts[0] }}</b>{% if parts|length == 2 %}<span>{{ parts[1]|trim }}</span>{% endif %}</div></div>{% endfor %}</div>{% endif %}
   {% else %}<div class="grid g3">{% for l in ['Investimento', 'Persone raggiunte', 'Risultati e costo per risultato'] %}
     <div class="card kpi" style="border-style:dashed"><div class="l">{{ l }}</div><div class="v" style="color:#c9c6d3">—</div><div class="n">da completare</div></div>{% endfor %}</div>{% endif %}
   <div class="foot"><span>{{ foot }}</span><span>{{ total - 2 }}/{{ total }}</span></div>
