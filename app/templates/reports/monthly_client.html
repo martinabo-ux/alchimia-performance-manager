@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap" rel="stylesheet">
 {% set s = d.summary or {} %}{% set p = d.previous or {} %}{% set dl = d.deltas or {} %}
-{% set has_aud = d.audience %}{% set total = 8 + (1 if has_aud else 0) %}
+{% set has_aud = d.audience %}{% set has_camp = d.campaigns_placeholder or d.campaigns %}{% set total = 8 + (1 if has_aud else 0) + (1 if has_camp else 0) %}
 {% set foot = settings.agency_name ~ " · Report social " ~ d.client ~ " · " ~ d.period_label %}
 <style>
 @page { size: 1334px 750px; margin: 0; }
@@ -86,7 +86,7 @@ ul.b { padding-left: 20px; margin: 10px 0; font-size: 17px; line-height: 1.55; }
       <div class="n">{% if s.profile_links_taps %}{{ s.profile_links_taps|num }} clic sul link in bio{% endif %}</div></div>
     <div class="card kpi"><div class="l">Contenuti pubblicati</div><div class="v">{{ d.posts_count }}</div>
       <div class="n">in media {{ d.avg_per_week|dec(1) }} a settimana</div></div>
-    <div class="card kpi"><div class="l">Follower alla fine del periodo</div><div class="v">{{ s.followers_end|num }}</div>
+    <div class="card kpi"><div class="l">{{ d.followers_label or "Follower alla fine del periodo" }}</div><div class="v">{{ s.followers_end|num }}</div>
       {% if s.net_followers is not none %}<span class="tag {{ 'up' if s.net_followers >= 0 else 'down' }}">saldo {{ '+' if s.net_followers >= 0 else '' }}{{ s.net_followers|num }}</span>{% endif %}</div>
   </div>
   <div class="foot"><span>{{ foot }}</span><span>2/{{ total }}</span></div>
@@ -200,6 +200,18 @@ ul.b { padding-left: 20px; margin: 10px 0; font-size: 17px; line-height: 1.55; }
       <div class="legend">{% for g in aud.gender %}<span><i class="dot" style="background:{{ gcol.get(g.label, '#d9d5e6') }}"></i>{{ g.label }} {{ g.pct|dec(1, '%') }}</span>{% endfor %}</div></div>
   </div>
   <div class="foot"><span>{{ foot }}</span><span>7/{{ total }}</span></div>
+</section>
+{% endif %}
+
+{% if has_camp %}
+<section class="slide">
+  <span class="pill" style="background:#1877f2; color:#fff; border:0">Meta Ads · campagne</span>
+  <h1>{{ (d.campaigns or {}).get('title') or 'Campagne pubblicitarie' }}</h1>
+  <p class="sub">{{ (d.campaigns or {}).get('subtitle') or 'Sezione in preparazione: risultati delle campagne del periodo (investimento, persone raggiunte, risultati e costo per risultato).' }}</p>
+  {% if d.campaigns and d.campaigns.kpis %}<div class="grid g3">{% for k in d.campaigns.kpis %}<div class="card kpi"><div class="l">{{ k.label }}</div><div class="v">{{ k.value }}</div><div class="n">{{ k.note }}</div></div>{% endfor %}</div>
+  {% else %}<div class="grid g3">{% for l in ['Investimento', 'Persone raggiunte', 'Risultati e costo per risultato'] %}
+    <div class="card kpi" style="border-style:dashed"><div class="l">{{ l }}</div><div class="v" style="color:#c9c6d3">—</div><div class="n">da completare</div></div>{% endfor %}</div>{% endif %}
+  <div class="foot"><span>{{ foot }}</span><span>{{ total - 2 }}/{{ total }}</span></div>
 </section>
 {% endif %}
 
